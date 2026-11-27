@@ -1,0 +1,113 @@
+import { invoke } from '@tauri-apps/api/core';
+import type {
+  BranchList,
+  CommitFile,
+  CommitNode,
+  CreateWorktreeInput,
+  FileDiff,
+  FileStatus,
+  RepoInfo,
+  StashInfo,
+  WorktreeInfo,
+} from './types';
+
+/**
+ * Tauri Command 的唯一封装层（技术方案 5）。
+ *
+ * 约定：参数名在 Rust 侧是 snake_case，Tauri 2 默认按 camelCase 从 JS 端取值，
+ * 所以这里一律传 camelCase 键名。不要在组件里直接 invoke。
+ */
+export const gitApi = {
+  /** 5.1 Repository 级：打开仓库，自动向上发现 .git */
+  openRepo: (path: string): Promise<RepoInfo> => invoke<RepoInfo>('open_repo', { path }),
+
+  /** 5.1 Worktree 级：读取全部 worktree（porcelain 输出解析） */
+  getWorktrees: (repoPath: string): Promise<WorktreeInfo[]> =>
+    invoke<WorktreeInfo[]>('get_worktrees', { repoPath }),
+
+  /** 5.2 数据读取级：本地/远程分支 + 标签，读操作走 git2 */
+  getBranches: (worktreePath: string): Promise<BranchList> =>
+    invoke<BranchList>('get_branches', { worktreePath }),
+
+  /**
+   * 5.2 提交历史 + 车道（模块 A）。
+   * offset 分页是从 HEAD 重放的，同一提交在任何一页的 laneIndex 都一致。
+   */
+  getCommitGraph: (worktreePath: string, limit: number, offset: number): Promise<CommitNode[]> =>
+    invoke<CommitNode[]>('get_commit_graph', { worktreePath, limit, offset }),
+
+  /** 创建 worktree（写操作：系统 Git CLI） */
+  createWorktree: (input: CreateWorktreeInput): Promise<WorktreeInfo> =>
+    invoke<WorktreeInfo>('create_worktree', {
+      repoPath: input.repoPath,
+      target: input.target,
+      mode: input.mode,
+      branch: input.branch ?? null,
+      newBranch: input.newBranch ?? null,
+      startPoint: input.startPoint ?? null,
+    }),
+
+  /** 删除 worktree；force=false 时脏工作区会被后端拒绝，返回刷新后的列表 */
+  removeWorktree: (repoPath: string, path: string, force: boolean): Promise<WorktreeInfo[]> =>
+    invoke<WorktreeInfo[]>('remove_worktree', { repoPath, path, force }),
+
+  /** 在当前工作区切换分支，返回最新的 RepoInfo */
+  checkoutBranch: (worktreePath: string, branch: string): Promise<RepoInfo> =>
+    invoke<RepoInfo>('checkout_branch', { worktreePath, branch }),
+};
+
+/**
+ * Phase 4：读用 git2，写用系统 Git CLI（技术方案 2 的读写分离）。
+ */
+export const workspaceApi = {
+  getWorkspaceStatus: (worktreePath: string): Promise<FileStatus[]> =>
+    invoke<FileStatus[]>('get_workspace_status', { worktreePath }),
+
+  getFileDiff: (worktreePath: string, filePath: string, staged: boolean): Promise<FileDiff> =>
+    invoke<FileDiff>('get_file_diff', { worktreePath, filePath, staged }),
+
+  getCommitFiles: (worktreePath: string, hash: string): Promise<CommitFile[]> =>
+    invoke<CommitFile[]>('get_commit_files', { worktreePath, hash }),
+
+  getCommitFileDiff: (worktreePath: string, hash: string, filePath: string): Promise<FileDiff> =>
+    invoke<FileDiff>('get_commit_file_diff', { worktreePath, hash, filePath }),
+
+  getStashes: (worktreePath: string): Promise<StashInfo[]> =>
+    invoke<StashInfo[]>('get_stashes', { worktreePath }),
+
+  getStashFiles: (worktreePath: string, index: number): Promise<CommitFile[]> =>
+    invoke<CommitFile[]>('get_stash_files', { worktreePath, index }),
+
+  getStashFileDiff: (worktreePath: string, index: number, filePath: string): Promise<FileDiff> =>
+    invoke<FileDiff>('get_stash_file_diff', { worktreePath, index, filePath }),
+
+  stageFile: (worktreePath: string, filePath: string): Promise<void> =>
+    invoke<void>('stage_file', { worktreePath, filePath }),
+
+  unstageFile: (worktreePath: string, filePath: string): Promise<void> =>
+    invoke<void>('unstage_file', { worktreePath, filePath }),
+
+  stageAll: (worktreePath: string): Promise<void> =>
+    invoke<void>('stage_all', { worktreePath }),
+
+  commit: (worktreePath: string, message: string): Promise<void> =>
+    invoke<void>('commit', { worktreePath, message }),
+
+  stashSave: (worktreePath: string, message?: string): Promise<void> =>
+    invoke<void>('stash_save', { worktreePath, message: message ?? null }),
+
+  stashApply: (worktreePath: string, index: number): Promise<void> =>
+    invoke<void>('stash_apply', { worktreePath, index }),
+
+  stashPop: (worktreePath: string, index: number): Promise<void> =>
+    invoke<void>('stash_pop', { worktreePath, index }),
+
+  stashDrop: (worktreePath: string, index: number): Promise<void> =>
+    invoke<void>('stash_drop', { worktreePath, index }),
+
+  fetch: (worktreePath: string): Promise<void> => invoke<void>('fetch', { worktreePath }),
+
+  pull: (worktreePath: string): Promise<void> => invoke<void>('pull', { worktreePath }),
+
+  push: (worktreePath: string): Promise<void> => invoke<void>('push', { worktreePath }),
+};

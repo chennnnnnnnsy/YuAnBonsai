@@ -1,0 +1,26 @@
+[package]
+name = "yuan-bonsai"
+version = "0.1.0"
+description = "BonsaiYuAn — 跨平台 Git 桌面客户端"
+authors = ["BonsaiYuAn"]
+edition = "2021"
+rust-version = "1.77"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# 读操作使用 libgit2。关闭默认特性（ssh/https）以避免引入 OpenSSL：
+# 需要网络的操作一律交给系统 Git CLI，libgit2 只负责本地对象库读取。
+git2 = { version = "0.20", default-features = false, features = ["vendored-libgit2"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
