@@ -7,7 +7,8 @@ mod models;
 
 use crate::error::AppResult;
 use crate::models::{
-    BranchList, CommitFile, CommitNode, FileDiff, FileStatus, RepoInfo, StashInfo, WorktreeInfo,
+    BranchList, CommitFile, CommitNode, ConflictFile, FileDiff, FileStatus, OperationState,
+    RepoInfo, StashInfo, SyncOutcome, WorktreeInfo,
 };
 
 /// 5.1 打开仓库（自动向上发现 .git）
@@ -179,6 +180,64 @@ fn push(worktree_path: String) -> AppResult<()> {
     git::actions::push(&worktree_path)
 }
 
+/// Phase 5：读取进行中的合并 / 变基状态（含冲突文件列表）
+#[tauri::command]
+fn get_operation_state(worktree_path: String) -> AppResult<OperationState> {
+    git::operation::state(&worktree_path)
+}
+
+/// Phase 5：合并分支。默认 `--no-ff`，能快进也保留合并点
+#[tauri::command]
+fn merge_branch(worktree_path: String, branch: String, no_ff: bool) -> AppResult<SyncOutcome> {
+    git::sync::merge(&worktree_path, &branch, no_ff)
+}
+
+/// Phase 5：把当前分支变基到 upstream
+#[tauri::command]
+fn rebase_onto(worktree_path: String, upstream: String) -> AppResult<SyncOutcome> {
+    git::sync::rebase(&worktree_path, &upstream)
+}
+
+/// Phase 5：冲突解决完后继续
+#[tauri::command]
+fn continue_operation(worktree_path: String) -> AppResult<SyncOutcome> {
+    git::sync::continue_operation(&worktree_path)
+}
+
+/// Phase 5：中止合并 / 变基（丢弃已做的冲突解决）
+#[tauri::command]
+fn abort_operation(worktree_path: String) -> AppResult<SyncOutcome> {
+    git::sync::abort_operation(&worktree_path)
+}
+
+/// Phase 5：跳过 rebase 的当前提交
+#[tauri::command]
+fn skip_operation(worktree_path: String) -> AppResult<SyncOutcome> {
+    git::sync::skip_operation(&worktree_path)
+}
+
+/// Phase 5：读取冲突文件的三方内容与对齐块
+#[tauri::command]
+fn get_conflict_file(worktree_path: String, path: String) -> AppResult<ConflictFile> {
+    git::merge::conflict_file(&worktree_path, &path)
+}
+
+/// Phase 5：把三栏合并的结果写回并标记已解决
+#[tauri::command]
+fn save_conflict_resolution(
+    worktree_path: String,
+    path: String,
+    content: String,
+) -> AppResult<()> {
+    git::merge::save_resolution(&worktree_path, &path, &content)
+}
+
+/// Phase 5：整文件采用我方 / 对方
+#[tauri::command]
+fn resolve_conflict_side(worktree_path: String, path: String, side: String) -> AppResult<()> {
+    git::merge::resolve_side(&worktree_path, &path, &side)
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -207,7 +266,16 @@ fn main() {
             stash_drop,
             fetch,
             pull,
-            push
+            push,
+            get_operation_state,
+            merge_branch,
+            rebase_onto,
+            continue_operation,
+            abort_operation,
+            skip_operation,
+            get_conflict_file,
+            save_conflict_resolution,
+            resolve_conflict_side
         ])
         .run(tauri::generate_context!())
         .expect("BonsaiYuAn 启动失败");

@@ -48,6 +48,12 @@ interface RepoState {
   refreshWorktrees(): Promise<void>;
   refreshBranches(): Promise<void>;
   /**
+   * 重新读取当前工作区的 HEAD。
+   * 合并 / 变基会移动 HEAD（变基中途还会处于 detached 状态），
+   * 只刷 worktree 列表是不够的，顶部的当前分支会停在旧值。
+   */
+  refreshHead(): Promise<void>;
+  /**
    * 以下是 Phase 3 的写操作。它们不往全局 error 里塞东西：
    * 触发点都在弹窗或下拉里，调用方需要就地展示失败原因（例如脏工作区的二次确认）。
    * 返回 null 表示成功，否则返回可展示的错误负载。
@@ -126,6 +132,23 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     try {
       const branches = await gitApi.getBranches(currentWorktreePath);
       set({ branches });
+    } catch (error) {
+      set({ error: normalizeError(error) });
+    }
+  },
+  refreshHead: async () => {
+    const { currentWorktreePath, currentRepoPath } = get();
+    if (!currentWorktreePath) return;
+    try {
+      const repo = await gitApi.openRepo(currentWorktreePath);
+      const worktrees = await gitApi.getWorktrees(currentRepoPath ?? repo.rootPath);
+      if (get().currentWorktreePath !== currentWorktreePath) return;
+      const current = worktrees.find((item) => item.path === currentWorktreePath);
+      set({
+        repo,
+        worktrees,
+        currentBranch: current?.branch ?? null,
+      });
     } catch (error) {
       set({ error: normalizeError(error) });
     }

@@ -161,3 +161,48 @@ export interface CommitFile {
   added: number;
   deleted: number;
 }
+
+/** 进行中的合并 / 变基状态（Rust 侧从工作区 gitdir 读取）。 */
+export interface OperationState {
+  kind: 'none' | 'merge' | 'rebase' | 'cherry-pick' | 'revert' | string;
+  inProgress: boolean;
+  branch: string | null;
+  upstream: string | null;
+  conflicted: string[];
+  canContinue: boolean;
+  canAbort: boolean;
+  canSkip: boolean;
+  progress: string | null;
+  message: string | null;
+}
+
+/** merge / rebase 的结果：clean 表示已完成，conflicts 表示停在冲突态。 */
+export interface SyncOutcome {
+  status: 'clean' | 'conflicts' | string;
+  state: OperationState;
+}
+
+/** 三栏合并里的一个对齐块。 */
+export interface ConflictChunk {
+  kind: 'same' | 'ours' | 'theirs' | 'both' | 'conflict';
+  baseStart: number;
+  oursStart: number;
+  theirsStart: number;
+  baseLines: string[];
+  oursLines: string[];
+  theirsLines: string[];
+}
+
+/** 冲突文件的三方内容；oursLabel / theirsLabel 在 rebase 下是本末倒置的，必须用这里的标签。 */
+export interface ConflictFile {
+  path: string;
+  isBinary: boolean;
+  oursTotal: number;
+  theirsTotal: number;
+  baseTotal: number;
+  trailingNewline: boolean;
+  truncated: boolean;
+  oursLabel: string;
+  theirsLabel: string;
+  chunks: ConflictChunk[];
+}

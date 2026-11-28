@@ -9,6 +9,8 @@ import { CommitGraph } from '@/components/graph/CommitGraph';
 import { WorkspaceView } from '@/components/workspace/WorkspaceView';
 import { StashView } from '@/components/workspace/StashView';
 import { ActionBar } from './ActionBar';
+import { OperationBanner } from '@/components/merge/OperationBanner';
+import { useOperationStore } from '@/stores/useOperationStore';
 
 export function RightPane() {
   const repo = useRepoStore((state) => state.repo);
@@ -18,11 +20,17 @@ export function RightPane() {
   const selectCommit = useViewStore((state) => state.selectCommit);
   const selection = useNavStore((state) => state.selection);
   const openRepoAction = useOpenRepo();
+  const loadOperation = useOperationStore((state) => state.load);
 
   // 切换 worktree 后旧的提交选中项已无意义，这里统一清空一次。
   useEffect(() => {
     selectCommit(null);
   }, [worktreePath, selectCommit]);
+
+  // 切换 worktree 后重新读取合并 / 变基状态（进行中的操作属于具体工作区）
+  useEffect(() => {
+    void loadOperation();
+  }, [worktreePath, loadOperation]);
 
   if (!repo) {
     return (
@@ -37,7 +45,7 @@ export function RightPane() {
             打开仓库
           </Button>
           <div className="right-pane__welcome-hint">
-            Phase 4 已完成：工作区暂存 / 提交 / Diff、Fetch / Pull / Push 与贮藏
+            Phase 5 已完成：合并 / 变基、行级三栏冲突解决、暂存提交与工作区 Diff
           </div>
         </div>
       </main>
@@ -47,6 +55,7 @@ export function RightPane() {
   return (
     <main className="right-pane">
       <ActionBar />
+      <OperationBanner />
       <section className="right-pane__view">
         <div className="right-pane__tabs">
           <Tabs

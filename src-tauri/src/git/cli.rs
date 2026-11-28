@@ -16,6 +16,9 @@ fn git_command(cwd: &Path) -> Command {
         .env("LC_ALL", "C")
         .env("LANG", "C")
         .env("GIT_TERMINAL_PROMPT", "0")
+        // merge --continue / rebase --continue 默认会拉起编辑器；GUI 里没有终端，
+        // 不固定 GIT_EDITOR 就会把 IPC 调用永久挂住。
+        .env("GIT_EDITOR", "true")
         .arg("-C")
         .arg(cwd);
     command

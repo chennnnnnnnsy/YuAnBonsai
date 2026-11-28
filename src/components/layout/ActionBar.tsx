@@ -11,6 +11,8 @@ import {
 import { useNavStore } from '@/stores/useNavStore';
 import { useRepoStore } from '@/stores/useRepoStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
+import { useOperationStore } from '@/stores/useOperationStore';
+import { useViewStore } from '@/stores/useViewStore';
 import { PhaseButton } from '@/components/common/PhaseButton';
 import { formatErrorDetail } from '@/api/errors';
 import { basename } from '@/lib/path';
@@ -48,13 +50,73 @@ function ActionShell({
 }
 
 export function ActionBar() {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const selection = useNavStore((state) => state.selection);
   const repo = useRepoStore((state) => state.repo);
   const currentBranch = useRepoStore((state) => state.currentBranch);
   const worktrees = useRepoStore((state) => state.worktrees);
   const currentWorktreePath = useRepoStore((state) => state.currentWorktreePath);
   const checkoutBranch = useRepoStore((state) => state.checkoutBranch);
+  const mergeBranch = useOperationStore((state) => state.merge);
+  const rebaseOnto = useOperationStore((state) => state.rebase);
+  const operationBusy = useOperationStore((state) => state.busy);
+
+  /** 合并 / 变基成功或进入冲突态后，把用户带到能解决冲突的地方。 */
+  const afterOperation = (status: string, conflicts: number, doneText: string) => {
+    if (status === 'clean') {
+      message.success(doneText);
+      return;
+    }
+    useNavStore.getState().select({ type: 'WORKSPACE' });
+    useViewStore.getState().setMainView('FILE_LIST');
+    message.info(`${conflicts} 个文件冲突待解决，已在「文件状态」中列出`);
+  };
+
+  const handleMerge = (branch: string) => {
+    modal.confirm({
+      title: `把 ${branch} 合并到 ${currentBranch ?? '当前分支'}`,
+      content: (
+        <div className="operation-confirm">
+          将使用 <code>--no-ff</code> 创建合并提交；若产生冲突会停在冲突态，解决后点顶部「继续」。
+        </div>
+      ),
+      okText: '开始合并',
+      cancelText: '取消',
+      onOk: async () => {
+        const outcome = await mergeBranch(branch);
+        if (!outcome) {
+          const failure = useOperationStore.getState().error;
+          message.error(failure ? formatErrorDetail(failure) : '合并失败');
+          return;
+        }
+        afterOperation(outcome.status, outcome.state.conflicted.length, `已合并 ${branch}`);
+      },
+    });
+  };
+
+  const handleRebase = (upstream: string) => {
+    modal.confirm({
+      title: `把 ${currentBranch ?? '当前分支'} 变基到 ${upstream}`,
+      content: (
+        <div className="operation-confirm">
+          变基会重写当前分支的提交（生成新的 commit hash）。若产生冲突会停在冲突态，
+          解决后点顶部「继续」，也可以「跳过」当前提交或「中止」回到变基前。
+        </div>
+      ),
+      okText: '开始变基',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      onOk: async () => {
+        const outcome = await rebaseOnto(upstream);
+        if (!outcome) {
+          const failure = useOperationStore.getState().error;
+          message.error(failure ? formatErrorDetail(failure) : '变基失败');
+          return;
+        }
+        afterOperation(outcome.status, outcome.state.conflicted.length, `已变基到 ${upstream}`);
+      },
+    });
+  };
 
   const [commitMessage, setCommitMessage] = useState('');
   const files = useWorkspaceStore((state) => state.files);
@@ -195,12 +257,27 @@ export function ActionBar() {
               </Button>
             )
           )}
-          <PhaseButton tip="后续阶段接入（Merge / 变基等写操作）">
-            <Button disabled>Merge</Button>
-          </PhaseButton>
-          <PhaseButton tip="Phase 3 未覆盖">
-            <Button disabled>{isCurrent ? 'Rebase' : 'Delete'}</Button>
-          </PhaseButton>
+          <Button
+            loading={operationBusy === 'merge'}
+            disabled={isCurrent}
+            title={isCurrent ? '当前分支无法合并到自己' : `git merge --no-ff ${selection.name}`}
+            onClick={() => handleMerge(selection.name)}
+          >
+            Merge
+          </Button>
+          {isCurrent ? (
+            <Button
+              loading={operationBusy === 'rebase'}
+              title={`git rebase ${selection.name}`}
+              onClick={() => handleRebase(selection.name)}
+            >
+              Rebase
+            </Button>
+          ) : (
+            <PhaseButton tip="删除本地分支尚未接入">
+              <Button disabled>Delete</Button>
+            </PhaseButton>
+          )}
         </ActionShell>
       );
     }
@@ -220,9 +297,13 @@ export function ActionBar() {
               Checkout as local
             </Button>
           </PhaseButton>
-          <PhaseButton tip="后续阶段接入">
-            <Button disabled>Merge into current</Button>
-          </PhaseButton>
+          <Button
+            loading={operationBusy === 'merge'}
+            title={`git merge --no-ff ${selection.name}`}
+            onClick={() => handleMerge(selection.name)}
+          >
+            Merge into current
+          </Button>
         </ActionShell>
       );
 

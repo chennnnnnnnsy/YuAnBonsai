@@ -6,6 +6,8 @@ import { formatErrorDetail, normalizeError } from '@/api/errors';
 import { fileStatusMeta } from '@/lib/fileStatus';
 import { useRepoStore } from '@/stores/useRepoStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
+import { useOperationStore } from '@/stores/useOperationStore';
+import { MergeEditor } from '@/components/merge/MergeEditor';
 import type { FileDiff, FileStatus } from '@/api/types';
 import { DiffView } from './DiffView';
 
@@ -24,6 +26,7 @@ export function WorkspaceView() {
   const load = useWorkspaceStore((state) => state.load);
   const stage = useWorkspaceStore((state) => state.stage);
   const unstage = useWorkspaceStore((state) => state.unstage);
+  const reloadOperation = useOperationStore((state) => state.load);
 
   const [selected, setSelected] = useState<FileStatus | null>(null);
   const [diff, setDiff] = useState<FileDiff | null>(null);
@@ -50,6 +53,11 @@ export function WorkspaceView() {
       if (!worktreePath) return;
       setSelected(file);
       setDiff(null);
+      // 冲突文件走三栏合并，不读普通 Diff
+      if (file.status === 'conflicted') {
+        setDiffLoading(false);
+        return;
+      }
       setDiffLoading(true);
       try {
         const next = await workspaceApi.getFileDiff(worktreePath, file.path, file.staged);
@@ -78,8 +86,15 @@ export function WorkspaceView() {
     [openDiff, selected, stage, unstage, message],
   );
 
-  const staged = files.filter((file) => file.staged);
-  const unstaged = files.filter((file) => !file.staged);
+  const conflictResolved = useCallback(async () => {
+    await load();
+    await reloadOperation();
+  }, [load, reloadOperation]);
+
+  const conflicted = files.filter((file) => file.status === 'conflicted');
+
+  const staged = files.filter((file) => file.status !== 'conflicted' && file.staged);
+  const unstaged = files.filter((file) => file.status !== 'conflicted' && !file.staged);
 
   return (
     <div className="workspace-view">
@@ -107,6 +122,18 @@ export function WorkspaceView() {
           />
         ) : (
           <>
+            {conflicted.length > 0 && (
+              <FileGroup
+                title="冲突"
+                hint="逐个选中，用三栏合并挑选保留的行；全部解决后点顶部「继续」"
+                files={conflicted}
+                selected={selected}
+                onOpen={openDiff}
+                onToggle={toggleStage}
+                showToggle={false}
+                tone="conflict"
+              />
+            )}
             <FileGroup
               title="已暂存"
               hint="这些改动会进入下一次提交"
@@ -128,7 +155,11 @@ export function WorkspaceView() {
       </div>
 
       <div className="workspace-view__diff">
-        <DiffView diff={diff} loading={diffLoading} />
+        {selected?.status === 'conflicted' ? (
+          <MergeEditor path={selected.path} onResolved={() => void conflictResolved()} />
+        ) : (
+          <DiffView diff={diff} loading={diffLoading} />
+        )}
       </div>
     </div>
   );
@@ -141,6 +172,8 @@ function FileGroup({
   selected,
   onOpen,
   onToggle,
+  showToggle = true,
+  tone,
 }: {
   title: string;
   hint: string;
@@ -148,9 +181,11 @@ function FileGroup({
   selected: FileStatus | null;
   onOpen(file: FileStatus): void;
   onToggle(file: FileStatus): void;
+  showToggle?: boolean;
+  tone?: 'conflict';
 }) {
   return (
-    <section className="file-group">
+    <section className={`file-group${tone ? ` file-group--${tone}` : ''}`}>
       <header className="file-group__header">
         <span className="file-group__title">{title}</span>
         <span className="file-group__count">{files.length}</span>
@@ -184,6 +219,7 @@ function FileGroup({
               </span>
               <span className="file-row__path">{file.path}</span>
               {file.oldPath && <span className="file-row__old">{file.oldPath}</span>}
+              {showToggle && (
               <Tooltip title={file.staged ? '取消暂存' : '暂存此文件'}>
                 <button
                   type="button"
@@ -197,6 +233,7 @@ function FileGroup({
                   {file.staged ? <MinusOutlined /> : <PlusOutlined />}
                 </button>
               </Tooltip>
+              )}
             </div>
           );
         })

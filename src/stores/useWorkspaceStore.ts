@@ -29,6 +29,8 @@ interface WorkspaceState {
   stashApply(index: number): Promise<AppErrorPayload | null>;
   stashPop(index: number): Promise<AppErrorPayload | null>;
   stashDrop(index: number): Promise<AppErrorPayload | null>;
+  /** 合并 / 变基 / 检出后调用：推进 revision 让提交历史重拉，并刷新文件列表 */
+  notifyRepoChanged(): void;
 }
 
 function worktreePath(): string | null {
@@ -66,6 +68,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
   refresh: async () => {
     await get().load();
+  },
+
+  notifyRepoChanged: () => {
+    set((state) => ({ revision: state.revision + 1 }));
+    void get().load();
   },
 
   stage: async (file) => {

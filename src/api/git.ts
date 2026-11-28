@@ -1,11 +1,14 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
+  ConflictFile,
   BranchList,
   CommitFile,
   CommitNode,
   CreateWorktreeInput,
   FileDiff,
   FileStatus,
+  OperationState,
+  SyncOutcome,
   RepoInfo,
   StashInfo,
   WorktreeInfo,
@@ -110,4 +113,40 @@ export const workspaceApi = {
   pull: (worktreePath: string): Promise<void> => invoke<void>('pull', { worktreePath }),
 
   push: (worktreePath: string): Promise<void> => invoke<void>('push', { worktreePath }),
+};
+
+/**
+ * Phase 5：合并 / 变基与冲突解决。
+ *
+ * 注意 rebase 下 ours / theirs 的语义与 merge 相反，界面标签一律使用
+ * `getConflictFile` 返回的 oursLabel / theirsLabel，不要在前端自己拼。
+ */
+export const operationApi = {
+  getState(worktreePath: string) {
+    return invoke<OperationState>('get_operation_state', { worktreePath });
+  },
+  mergeBranch(worktreePath: string, branch: string, noFf = true) {
+    return invoke<SyncOutcome>('merge_branch', { worktreePath, branch, noFf });
+  },
+  rebaseOnto(worktreePath: string, upstream: string) {
+    return invoke<SyncOutcome>('rebase_onto', { worktreePath, upstream });
+  },
+  continueOperation(worktreePath: string) {
+    return invoke<SyncOutcome>('continue_operation', { worktreePath });
+  },
+  abortOperation(worktreePath: string) {
+    return invoke<SyncOutcome>('abort_operation', { worktreePath });
+  },
+  skipOperation(worktreePath: string) {
+    return invoke<SyncOutcome>('skip_operation', { worktreePath });
+  },
+  getConflictFile(worktreePath: string, path: string) {
+    return invoke<ConflictFile>('get_conflict_file', { worktreePath, path });
+  },
+  saveConflictResolution(worktreePath: string, path: string, content: string) {
+    return invoke<void>('save_conflict_resolution', { worktreePath, path, content });
+  },
+  resolveSide(worktreePath: string, path: string, side: 'ours' | 'theirs') {
+    return invoke<void>('resolve_conflict_side', { worktreePath, path, side });
+  },
 };

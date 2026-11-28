@@ -151,3 +151,65 @@ pub struct CommitFile {
     pub added: u32,
     pub deleted: u32,
 }
+
+/// 进行中的合并 / 变基 / 拣选状态（来源：工作区 gitdir 下的临时文件 + index 冲突条目）。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OperationState {
+    /// none / merge / rebase / cherry-pick / revert
+    pub kind: String,
+    pub in_progress: bool,
+    /// 当前 HEAD 的分支名；游离头时为 None
+    pub branch: Option<String>,
+    /// merge：被合入的分支或提交；rebase：底板（onto）的简短描述
+    pub upstream: Option<String>,
+    /// 尚未解决的冲突文件
+    pub conflicted: Vec<String>,
+    pub can_continue: bool,
+    pub can_abort: bool,
+    pub can_skip: bool,
+    /// rebase 进度，形如 "2/5"
+    pub progress: Option<String>,
+    /// MERGE_MSG 首行或当前重放的提交标题
+    pub message: Option<String>,
+}
+
+/// 一次 merge / rebase 的结果。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncOutcome {
+    /// clean：已完成；conflicts：停在冲突态，等待用户解决
+    pub status: String,
+    pub state: OperationState,
+}
+
+/// 三栏合并里的一个对齐块。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictChunk {
+    /// same：三方一致；ours / theirs：只有一侧改动；both：两侧改得一样；conflict：真冲突
+    pub kind: String,
+    pub base_start: u32,
+    pub ours_start: u32,
+    pub theirs_start: u32,
+    pub base_lines: Vec<String>,
+    pub ours_lines: Vec<String>,
+    pub theirs_lines: Vec<String>,
+}
+
+/// 冲突文件的完整三方内容，前端据此渲染三栏。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictFile {
+    pub path: String,
+    pub is_binary: bool,
+    pub ours_total: u32,
+    pub theirs_total: u32,
+    pub base_total: u32,
+    pub trailing_newline: bool,
+    pub truncated: bool,
+    /// 两栏的语义标签：rebase 下 ours/theirs 与直觉相反，标签由 Rust 统一给出
+    pub ours_label: String,
+    pub theirs_label: String,
+    pub chunks: Vec<ConflictChunk>,
+}
