@@ -1,3 +1,4 @@
+import { theme as antdTheme } from 'antd';
 import type { ThemeConfig } from 'antd';
 
 /**
@@ -65,6 +66,8 @@ export const layoutMetrics = {
 } as const;
 
 export const sereneTheme: ThemeConfig = {
+  // 桌面客户端信息密度高：默认算法 + compact 算法叠加，再按需覆盖关键 token。
+  algorithm: [antdTheme.defaultAlgorithm, antdTheme.compactAlgorithm],
   token: {
     colorPrimary: sereneColors.primary,
     colorInfo: sereneColors.info,
