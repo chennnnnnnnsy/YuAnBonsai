@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Tooltip, Typography } from 'antd';
+import { App, Button, Tooltip, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import {
   BranchesOutlined,
@@ -75,9 +75,11 @@ function Item({ icon, label, meta, title, selected, onSelect }: ItemProps) {
 
 export function Sidebar() {
   const t = useT();
+  const { message } = App.useApp();
   const branches = useRepoStore((state) => state.branches);
   const currentBranch = useRepoStore((state) => state.currentBranch);
   const currentWorktreePath = useRepoStore((state) => state.currentWorktreePath);
+  const worktrees = useRepoStore((state) => state.worktrees);
   const selectBranch = useRepoStore((state) => state.selectBranch);
   const selection = useNavStore((state) => state.selection);
   const select = useNavStore((state) => state.select);
@@ -100,6 +102,12 @@ export function Sidebar() {
   const isSelected = (candidate: NavSelection) => isSameSelection(selection, candidate);
 
   const handleLocalBranch = async (name: string) => {
+    const active = worktrees.find((item) => item.path === currentWorktreePath);
+    const bound = worktrees.some((item) => item.branch === name);
+    if (!bound && active && !active.isMain) {
+      message.warning(t('worktree.cannotSwitch'));
+      return;
+    }
     if (name !== currentBranch) await selectBranch(name);
     select({ type: 'LOCAL_BRANCH', name });
     useViewStore.getState().setMainView('FILE_LIST');

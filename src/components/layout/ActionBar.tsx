@@ -169,7 +169,9 @@ export function ActionBar() {
     if (localBranchName) {
       return (
         <span className="action-title">
-          <BranchesOutlined /> {t('branch.current')} · {localBranchName}
+          <BranchesOutlined />{' '}
+          {t(localBranchName === currentBranch && !isDetached ? 'branch.current' : 'branch.local')} ·{' '}
+          {localBranchName}
           {localBranchName === currentBranch && !isDetached && (
             <Tag color="green" bordered={false}>
               HEAD

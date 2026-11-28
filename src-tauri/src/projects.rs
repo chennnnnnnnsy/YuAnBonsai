@@ -68,30 +68,44 @@ pub fn load(app: &AppHandle) -> AppResult<Vec<ProjectEntry>> {
 
 /// 打开项目时调用：插入或刷新 `last_opened_at`，返回排序后的完整列表。
 pub fn touch(app: &AppHandle, path: &str) -> AppResult<Vec<ProjectEntry>> {
+    touch_at(&config_file(app)?, path)
+}
+
+fn touch_at(file: &Path, path: &str) -> AppResult<Vec<ProjectEntry>> {
     let canonical = canonical(path)?;
     let path_text = canonical.to_string_lossy().into_owned();
-    let file = config_file(app)?;
-    let mut projects = read_projects(&file);
+    let mut projects = read_projects(file);
+
+    // 同一秒内连续打开多个项目时，用「已有最大值 + 1」保证顺序稳定。
+    let stamp = projects
+        .iter()
+        .map(|entry| entry.last_opened_at)
+        .max()
+        .map_or_else(now_seconds, |max| now_seconds().max(max + 1));
 
     match projects.iter_mut().find(|entry| entry.path == path_text) {
         Some(entry) => {
-            entry.last_opened_at = now_seconds();
+            entry.last_opened_at = stamp;
             entry.name = name_of(&canonical);
         }
         None => projects.push(ProjectEntry {
             path: path_text,
             name: name_of(&canonical),
-            last_opened_at: now_seconds(),
+            last_opened_at: stamp,
         }),
     }
 
     projects.sort_by(|a, b| b.last_opened_at.cmp(&a.last_opened_at));
-    write_projects(&file, &projects)?;
+    write_projects(file, &projects)?;
     Ok(projects)
 }
 
 /// 从列表移除；`delete_disk` 为真时把仓库连同所有工作区目录一起删掉。
 pub fn remove(app: &AppHandle, path: &str, delete_disk: bool) -> AppResult<Vec<ProjectEntry>> {
+    remove_at(&config_file(app)?, path, delete_disk)
+}
+
+fn remove_at(file: &Path, path: &str, delete_disk: bool) -> AppResult<Vec<ProjectEntry>> {
     let canonical = canonical(path)?;
 
     if delete_disk {
@@ -116,15 +130,18 @@ pub fn remove(app: &AppHandle, path: &str, delete_disk: bool) -> AppResult<Vec<P
         std::fs::remove_dir_all(&canonical)?;
     }
 
-    let file = config_file(app)?;
-    let mut projects = read_projects(&file);
+    let mut projects = read_projects(file);
     projects.retain(|entry| entry.path != canonical.to_string_lossy());
-    write_projects(&file, &projects)?;
+    write_projects(file, &projects)?;
     Ok(projects)
 }
 
 /// 新建空项目：`mkdir -p <path>` 后 `git init -b main`。
 pub fn init(app: &AppHandle, path: &str) -> AppResult<ProjectEntry> {
+    init_at(&config_file(app)?, path)
+}
+
+fn init_at(file: &Path, path: &str) -> AppResult<ProjectEntry> {
     let target = Path::new(path);
     if target.exists() {
         let empty = std::fs::read_dir(target)?.next().is_none();
@@ -139,7 +156,7 @@ pub fn init(app: &AppHandle, path: &str) -> AppResult<ProjectEntry> {
     }
 
     cli::run(target, &["init", "-b", "main"])?;
-    let projects = touch(app, path)?;
+    let projects = touch_at(file, path)?;
     projects
         .into_iter()
         .find(|entry| entry.path == canonical(path).map(|value| value.to_string_lossy().into_owned()).unwrap_or_default())
@@ -148,6 +165,10 @@ pub fn init(app: &AppHandle, path: &str) -> AppResult<ProjectEntry> {
 
 /// 克隆远程仓库到本地目录。
 pub fn clone(app: &AppHandle, url: &str, target: &str) -> AppResult<ProjectEntry> {
+    clone_at(&config_file(app)?, url, target)
+}
+
+fn clone_at(file: &Path, url: &str, target: &str) -> AppResult<ProjectEntry> {
     if url.trim().is_empty() {
         return Err(AppError::new("INVALID_ARGUMENT", "仓库地址不能为空"));
     }
@@ -171,7 +192,7 @@ pub fn clone(app: &AppHandle, url: &str, target: &str) -> AppResult<ProjectEntry
         }
     }
 
-    let projects = touch(app, target)?;
+    let projects = touch_at(file, target)?;
     let canonical_target = canonical(target)?;
     projects
         .into_iter()
@@ -182,6 +203,7 @@ pub fn clone(app: &AppHandle, url: &str, target: &str) -> AppResult<ProjectEntry
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git::testkit::{git, Sandbox};
 
     fn sandbox(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("bonsai-projects-{name}-{}", std::process::id()));
@@ -212,6 +234,120 @@ mod tests {
         assert_eq!(loaded[0].path, "/tmp/beta");
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn init_creates_repo_and_registers_project() {
+        let sandbox = Sandbox::new("init");
+        let file = sandbox.path().join("projects.json");
+        let repo = sandbox.path().join("fresh");
+
+        let entry = init_at(&file, &repo.to_string_lossy()).expect("初始化项目");
+        assert_eq!(entry.name, "fresh");
+        assert!(repo.join(".git").exists());
+        let loaded = read_projects(&file);
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].path, canonical(&repo.to_string_lossy()).unwrap().to_string_lossy());
+    }
+
+    #[test]
+    fn init_rejects_non_empty_directory() {
+        let sandbox = Sandbox::new("init-busy");
+        let file = sandbox.path().join("projects.json");
+        let repo = sandbox.path().join("busy");
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::write(repo.join("keep.txt"), "x").unwrap();
+
+        let error = init_at(&file, &repo.to_string_lossy()).unwrap_err();
+        assert_eq!(error.code, "TARGET_EXISTS");
+    }
+
+    #[test]
+    fn touch_moves_project_to_the_front() {
+        let sandbox = Sandbox::new("touch");
+        let file = sandbox.path().join("projects.json");
+        let first = sandbox.repo_with_commit("a.txt", "a\n");
+        let second = sandbox.path().join("second");
+        std::fs::create_dir_all(&second).unwrap();
+        git(&second, &["init", "-b", "main"]);
+
+        touch_at(&file, &first.to_string_lossy()).unwrap();
+        touch_at(&file, &second.to_string_lossy()).unwrap();
+        let loaded = read_projects(&file);
+        assert_eq!(loaded[0].name, "second");
+
+        // 再打开一次第一个项目，它应该回到最前。
+        touch_at(&file, &first.to_string_lossy()).unwrap();
+        let loaded = read_projects(&file);
+        assert_eq!(loaded[0].name, first.file_name().unwrap().to_string_lossy());
+    }
+
+    #[test]
+    fn remove_without_disk_keeps_files_and_drops_entry() {
+        let sandbox = Sandbox::new("remove-keep");
+        let file = sandbox.path().join("projects.json");
+        let repo = sandbox.repo_with_commit("a.txt", "a\n");
+        touch_at(&file, &repo.to_string_lossy()).unwrap();
+
+        let remaining = remove_at(&file, &repo.to_string_lossy(), false).expect("移除项目");
+        assert!(remaining.is_empty());
+        assert!(repo.join("a.txt").exists(), "不勾选删除时目录必须保留");
+    }
+
+    #[test]
+    fn remove_with_disk_deletes_repo_and_every_worktree() {
+        let sandbox = Sandbox::new("remove-disk");
+        let file = sandbox.path().join("projects.json");
+        let repo = sandbox.repo_with_commit("a.txt", "a\n");
+        git(&repo, &["branch", "feature/ui"]);
+        let worktree = sandbox.path().join("wt-ui");
+        git(
+            &repo,
+            &[
+                "worktree",
+                "add",
+                &worktree.to_string_lossy(),
+                "feature/ui",
+            ],
+        );
+        touch_at(&file, &repo.to_string_lossy()).unwrap();
+
+        remove_at(&file, &repo.to_string_lossy(), true).expect("连同磁盘删除");
+        assert!(!repo.exists(), "主仓库目录应被删除");
+        assert!(!worktree.exists(), "附加工作区目录也应被删除");
+        assert!(read_projects(&file).is_empty());
+    }
+
+    #[test]
+    fn remove_with_disk_refuses_non_main_worktree() {
+        let sandbox = Sandbox::new("remove-non-main");
+        let file = sandbox.path().join("projects.json");
+        let repo = sandbox.repo_with_commit("a.txt", "a\n");
+        git(&repo, &["branch", "feature/ui"]);
+        let worktree = sandbox.path().join("wt-ui");
+        git(
+            &repo,
+            &["worktree", "add", &worktree.to_string_lossy(), "feature/ui"],
+        );
+        touch_at(&file, &repo.to_string_lossy()).unwrap();
+
+        let error = remove_at(&file, &worktree.to_string_lossy(), true).unwrap_err();
+        assert_eq!(error.code, "PROJECT_NOT_MAIN");
+        assert!(repo.exists());
+        assert!(worktree.exists());
+        assert_eq!(read_projects(&file).len(), 1);
+    }
+
+    #[test]
+    fn clone_rejects_existing_target() {
+        let sandbox = Sandbox::new("clone-busy");
+        let file = sandbox.path().join("projects.json");
+        let target = sandbox.path().join("taken");
+        std::fs::create_dir_all(&target).unwrap();
+
+        let error = clone_at(&file, "git@example.com:x/y.git", &target.to_string_lossy())
+            .unwrap_err();
+        assert_eq!(error.code, "TARGET_EXISTS");
     }
 
     #[test]
