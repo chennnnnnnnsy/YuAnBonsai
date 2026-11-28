@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// 与前端 `src/api/types.ts` 一一对应。所有结构体统一 camelCase 序列化。
 
@@ -212,4 +212,16 @@ pub struct ConflictFile {
     pub ours_label: String,
     pub theirs_label: String,
     pub chunks: Vec<ConflictChunk>,
+}
+
+/// 项目列表里的一项（持久化在系统配置目录的 projects.json）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectEntry {
+    /// 主工作区的绝对路径（仓库的唯一标识）
+    pub path: String,
+    /// 目录名，作为展示名
+    pub name: String,
+    /// 最近打开时间（Unix 秒），用于排序
+    pub last_opened_at: i64,
 }

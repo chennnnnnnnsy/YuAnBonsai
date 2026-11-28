@@ -206,3 +206,10 @@ export interface ConflictFile {
   theirsLabel: string;
   chunks: ConflictChunk[];
 }
+
+/** Phase 6：项目列表项（持久化在 appConfigDir/projects.json） */
+export interface ProjectEntry {
+  path: string;
+  name: string;
+  lastOpenedAt: number;
+}

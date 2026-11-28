@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { gitApi } from '@/api/git';
+import { branchApi, gitApi } from '@/api/git';
 import { normalizeError } from '@/api/errors';
 import type {
   AppErrorPayload,
@@ -18,25 +18,13 @@ export type CreateWorktreeOptions = Omit<CreateWorktreeInput, 'repoPath'> & {
   switchTo?: boolean;
 };
 
-/** 基线分支的挑选顺序：有 trunk 就用 trunk，否则退回当前分支。 */
-function pickBaseBranch(branches: BranchList, currentBranch: string | null): string | null {
-  const preferred = ['main', 'master', 'develop', 'dev'];
-  for (const name of preferred) {
-    if (branches.local.some((b) => b.name === name)) {
-      return name;
-    }
-  }
-  return currentBranch ?? branches.local[0]?.name ?? null;
-}
-
 interface RepoState {
   /** 主工作区路径（多 worktree 时固定指向 main worktree） */
   currentRepoPath: string | null;
-  /** 当前上下文的工作区路径 */
+  /** 当前上下文的工作区路径（提交历史、文件状态都基于它） */
   currentWorktreePath: string | null;
   currentBranch: string | null;
-  /** 对比基线，顶部 ⤴ 展示的分支 */
-  baseBranch: string | null;
+  isDetached: boolean;
   worktrees: WorktreeInfo[];
   repo: RepoInfo | null;
   branches: BranchList;
@@ -45,23 +33,19 @@ interface RepoState {
 
   openRepo(path: string, options?: { silent?: boolean }): Promise<boolean>;
   selectWorktree(path: string): Promise<void>;
+  /** 点左栏分支：切到绑定它的工作区（一个分支最多绑定一个 worktree）。 */
+  selectBranch(branch: string): Promise<boolean | AppErrorPayload | null>;
   refreshWorktrees(): Promise<void>;
   refreshBranches(): Promise<void>;
-  /**
-   * 重新读取当前工作区的 HEAD。
-   * 合并 / 变基会移动 HEAD（变基中途还会处于 detached 状态），
-   * 只刷 worktree 列表是不够的，顶部的当前分支会停在旧值。
-   */
   refreshHead(): Promise<void>;
-  /**
-   * 以下是 Phase 3 的写操作。它们不往全局 error 里塞东西：
-   * 触发点都在弹窗或下拉里，调用方需要就地展示失败原因（例如脏工作区的二次确认）。
-   * 返回 null 表示成功，否则返回可展示的错误负载。
-   */
   createWorktree(options: CreateWorktreeOptions): Promise<AppErrorPayload | null>;
   removeWorktree(path: string, force: boolean): Promise<AppErrorPayload | null>;
   checkoutBranch(branch: string): Promise<AppErrorPayload | null>;
-  setBaseBranch(branch: string | null): void;
+  checkoutRemote(remoteRef: string, localName: string): Promise<AppErrorPayload | null>;
+  createBranch(name: string, startPoint?: string): Promise<AppErrorPayload | null>;
+  deleteBranch(name: string, force: boolean): Promise<AppErrorPayload | null>;
+  renameBranch(oldName: string, newName: string): Promise<AppErrorPayload | null>;
+  createTag(name: string, message?: string, target?: string): Promise<AppErrorPayload | null>;
   restoreLastRepo(): Promise<void>;
   clearError(): void;
 }
@@ -70,7 +54,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   currentRepoPath: null,
   currentWorktreePath: null,
   currentBranch: null,
-  baseBranch: null,
+  isDetached: false,
   worktrees: [],
   repo: null,
   branches: EMPTY_BRANCHES,
@@ -84,7 +68,8 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       const repo = await gitApi.openRepo(path);
       const worktrees = await gitApi.getWorktrees(repo.rootPath);
       const branches = await gitApi.getBranches(repo.rootPath);
-      const mainWorktree = worktrees.find((w) => w.isMain);
+      const mainWorktree = worktrees.find((item) => item.isMain);
+      const current = worktrees.find((item) => item.path === repo.rootPath);
 
       set({
         repo,
@@ -93,7 +78,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
         currentWorktreePath: repo.rootPath,
         currentRepoPath: mainWorktree?.path ?? repo.rootPath,
         currentBranch: repo.currentBranch,
-        baseBranch: pickBaseBranch(branches, repo.currentBranch),
+        isDetached: repo.isDetached || Boolean(current?.isDetached),
         loading: false,
       });
 
@@ -104,7 +89,6 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       }
       return true;
     } catch (error) {
-      // 自动恢复上次仓库时静默失败：仓库被移动或删除是很常见的，不该一启动就弹错。
       set({ loading: false, error: options?.silent ? null : normalizeError(error) });
       return false;
     }
@@ -113,6 +97,18 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   selectWorktree: async (path) => {
     if (!path || path === get().currentWorktreePath) return;
     await get().openRepo(path);
+  },
+
+  selectBranch: async (branch) => {
+    const state = get();
+    const target = state.worktrees.find((item) => item.branch === branch);
+    if (target) {
+      if (target.path === state.currentWorktreePath) return true;
+      const ok = await state.openRepo(target.path, { silent: true });
+      return ok ? true : get().error;
+    }
+    // 没有工作区绑定的分支：在主工作区里直接 checkout。
+    return state.checkoutBranch(branch);
   },
 
   refreshWorktrees: async () => {
@@ -136,6 +132,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       set({ error: normalizeError(error) });
     }
   },
+
   refreshHead: async () => {
     const { currentWorktreePath, currentRepoPath } = get();
     if (!currentWorktreePath) return;
@@ -147,19 +144,18 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       set({
         repo,
         worktrees,
-        currentBranch: current?.branch ?? null,
+        currentBranch: current?.branch ?? repo.currentBranch,
+        isDetached: Boolean(current?.isDetached) || repo.isDetached,
       });
     } catch (error) {
       set({ error: normalizeError(error) });
     }
   },
 
-  setBaseBranch: (branch) => set({ baseBranch: branch }),
-
   createWorktree: async (options) => {
     const { currentRepoPath } = get();
     if (!currentRepoPath) {
-      return { code: 'INVALID_ARGUMENT', message: '请先打开一个仓库' };
+      return { code: 'INVALID_ARGUMENT', message: 'No repository open' };
     }
 
     set({ loading: true });
@@ -170,7 +166,6 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       await get().refreshBranches();
       set({ loading: false });
 
-      // 建完直接切进去更符合"立即可用"的预期；需要留在原地时显式传 switchTo: false。
       if (switchTo !== false) {
         await get().selectWorktree(created.path);
       }
@@ -184,7 +179,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   removeWorktree: async (path, force) => {
     const { currentRepoPath, currentWorktreePath } = get();
     if (!currentRepoPath) {
-      return { code: 'INVALID_ARGUMENT', message: '请先打开一个仓库' };
+      return { code: 'INVALID_ARGUMENT', message: 'No repository open' };
     }
 
     set({ loading: true });
@@ -192,10 +187,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
       const remaining = await gitApi.removeWorktree(currentRepoPath, path, force);
       set({ worktrees: remaining, loading: false });
 
-      // 删掉的正好是当前工作区：退回到主工作区（理论上主工作区不会是删除目标）。
-      const stillExists = remaining.some(
-        (worktree) => worktree.path === currentWorktreePath,
-      );
+      const stillExists = remaining.some((worktree) => worktree.path === currentWorktreePath);
       if (!stillExists) {
         const fallback = remaining.find((worktree) => worktree.isMain) ?? remaining[0] ?? null;
         if (fallback) {
@@ -206,6 +198,7 @@ export const useRepoStore = create<RepoState>((set, get) => ({
             currentRepoPath: null,
             currentWorktreePath: null,
             currentBranch: null,
+            isDetached: false,
             branches: EMPTY_BRANCHES,
           });
         }
@@ -220,34 +213,93 @@ export const useRepoStore = create<RepoState>((set, get) => ({
   },
 
   checkoutBranch: async (branch) => {
-    const { currentWorktreePath, currentBranch, currentRepoPath } = get();
+    const { currentWorktreePath, currentBranch } = get();
     if (!currentWorktreePath) {
-      return { code: 'INVALID_ARGUMENT', message: '请先打开一个仓库' };
+      return { code: 'INVALID_ARGUMENT', message: 'No repository open' };
     }
     if (branch === currentBranch) return null;
 
     set({ loading: true });
     try {
       const repo = await gitApi.checkoutBranch(currentWorktreePath, branch);
-      const branches = await gitApi.getBranches(currentWorktreePath);
-      const worktrees = await gitApi.getWorktrees(currentRepoPath ?? currentWorktreePath);
-      const previousBase = get().baseBranch;
-      const baseStillExists =
-        previousBase !== null && branches.local.some((item) => item.name === previousBase);
-
+      await get().refreshBranches();
+      await get().refreshWorktrees();
       set({
         repo,
-        branches,
-        worktrees,
         currentBranch: repo.currentBranch,
-        baseBranch: baseStillExists
-          ? previousBase
-          : pickBaseBranch(branches, repo.currentBranch),
+        isDetached: repo.isDetached,
         loading: false,
       });
       return null;
     } catch (error) {
       set({ loading: false });
+      return normalizeError(error);
+    }
+  },
+
+  checkoutRemote: async (remoteRef, localName) => {
+    const { currentWorktreePath } = get();
+    if (!currentWorktreePath) {
+      return { code: 'INVALID_ARGUMENT', message: 'No repository open' };
+    }
+    set({ loading: true });
+    try {
+      const repo = await branchApi.checkoutRemote(currentWorktreePath, remoteRef, localName);
+      await get().refreshBranches();
+      await get().refreshWorktrees();
+      set({ repo, currentBranch: repo.currentBranch, isDetached: false, loading: false });
+      return null;
+    } catch (error) {
+      set({ loading: false });
+      return normalizeError(error);
+    }
+  },
+
+  createBranch: async (name, startPoint) => {
+    const { currentWorktreePath } = get();
+    if (!currentWorktreePath) return { code: 'INVALID_ARGUMENT', message: 'No repository open' };
+    try {
+      await branchApi.createBranch(currentWorktreePath, name, startPoint);
+      await get().refreshBranches();
+      return null;
+    } catch (error) {
+      return normalizeError(error);
+    }
+  },
+
+  deleteBranch: async (name, force) => {
+    const { currentWorktreePath } = get();
+    if (!currentWorktreePath) return { code: 'INVALID_ARGUMENT', message: 'No repository open' };
+    try {
+      await branchApi.deleteBranch(currentWorktreePath, name, force);
+      await get().refreshBranches();
+      return null;
+    } catch (error) {
+      return normalizeError(error);
+    }
+  },
+
+  renameBranch: async (oldName, newName) => {
+    const { currentWorktreePath } = get();
+    if (!currentWorktreePath) return { code: 'INVALID_ARGUMENT', message: 'No repository open' };
+    try {
+      await branchApi.renameBranch(currentWorktreePath, oldName, newName);
+      await get().refreshBranches();
+      await get().refreshWorktrees();
+      return null;
+    } catch (error) {
+      return normalizeError(error);
+    }
+  },
+
+  createTag: async (name, message, target) => {
+    const { currentWorktreePath } = get();
+    if (!currentWorktreePath) return { code: 'INVALID_ARGUMENT', message: 'No repository open' };
+    try {
+      await branchApi.createTag(currentWorktreePath, name, message, target);
+      await get().refreshBranches();
+      return null;
+    } catch (error) {
       return normalizeError(error);
     }
   },
@@ -276,5 +328,14 @@ export const useRepoStore = create<RepoState>((set, get) => ({
 
 /** 当前上下文对应的 worktree 记录（找不到时返回 null）。 */
 export function useActiveWorktree(): WorktreeInfo | null {
-  return useRepoStore((state) => state.worktrees.find((w) => w.path === state.currentWorktreePath) ?? null);
+  return useRepoStore(
+    (state) => state.worktrees.find((w) => w.path === state.currentWorktreePath) ?? null,
+  );
+}
+
+/** 按分支名找绑定它的工作区（主工作区也参与）。 */
+export function useWorktreeForBranch(branch: string | null): WorktreeInfo | null {
+  return useRepoStore((state) =>
+    branch ? (state.worktrees.find((w) => w.branch === branch) ?? null) : null,
+  );
 }

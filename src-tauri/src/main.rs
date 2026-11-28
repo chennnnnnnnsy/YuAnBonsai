@@ -4,12 +4,14 @@
 mod error;
 mod git;
 mod models;
+mod projects;
 
 use crate::error::AppResult;
 use crate::models::{
     BranchList, CommitFile, CommitNode, ConflictFile, FileDiff, FileStatus, OperationState,
-    RepoInfo, StashInfo, SyncOutcome, WorktreeInfo,
+    ProjectEntry, RepoInfo, StashInfo, SyncOutcome, WorktreeInfo,
 };
+use tauri::AppHandle;
 
 /// 5.1 打开仓库（自动向上发现 .git）
 #[tauri::command]
@@ -238,6 +240,101 @@ fn resolve_conflict_side(worktree_path: String, path: String, side: String) -> A
     git::merge::resolve_side(&worktree_path, &path, &side)
 }
 
+/// Phase 6：读取最近项目列表
+#[tauri::command]
+fn load_projects(app: AppHandle) -> AppResult<Vec<ProjectEntry>> {
+    projects::load(&app)
+}
+
+/// Phase 6：打开项目后登记 / 刷新最近打开时间
+#[tauri::command]
+fn touch_project(app: AppHandle, path: String) -> AppResult<Vec<ProjectEntry>> {
+    projects::touch(&app, &path)
+}
+
+/// Phase 6：从列表移除项目，可选连带删除本地文件（含全部工作区）
+#[tauri::command]
+fn remove_project(app: AppHandle, path: String, delete_disk: bool) -> AppResult<Vec<ProjectEntry>> {
+    projects::remove(&app, &path, delete_disk)
+}
+
+/// Phase 6：新建空项目（git init -b main）
+#[tauri::command]
+fn init_project(app: AppHandle, path: String) -> AppResult<ProjectEntry> {
+    projects::init(&app, &path)
+}
+
+/// Phase 6：克隆远程仓库并登记
+#[tauri::command]
+fn clone_project(app: AppHandle, url: String, target: String) -> AppResult<ProjectEntry> {
+    projects::clone(&app, &url, &target)
+}
+
+/// Phase 6：新建分支
+#[tauri::command]
+fn create_branch(worktree_path: String, name: String, start_point: Option<String>) -> AppResult<()> {
+    git::branch_ops::create_branch(&worktree_path, &name, start_point.as_deref())
+}
+
+/// Phase 6：删除分支
+#[tauri::command]
+fn delete_branch(worktree_path: String, name: String, force: bool) -> AppResult<()> {
+    git::branch_ops::delete_branch(&worktree_path, &name, force)
+}
+
+/// Phase 6：重命名分支
+#[tauri::command]
+fn rename_branch(worktree_path: String, old_name: String, new_name: String) -> AppResult<()> {
+    git::branch_ops::rename_branch(&worktree_path, &old_name, &new_name)
+}
+
+/// Phase 6：新建标签（message 非空即附注标签）
+#[tauri::command]
+fn create_tag(
+    worktree_path: String,
+    name: String,
+    message: Option<String>,
+    target: Option<String>,
+) -> AppResult<()> {
+    git::branch_ops::create_tag(&worktree_path, &name, message.as_deref(), target.as_deref())
+}
+
+/// Phase 6：远程分支检出为本地跟踪分支
+#[tauri::command]
+fn checkout_remote(worktree_path: String, remote_ref: String, local_name: String) -> AppResult<RepoInfo> {
+    git::branch_ops::checkout_remote(&worktree_path, &remote_ref, &local_name)
+}
+
+/// Phase 6：取消全部暂存
+#[tauri::command]
+fn unstage_all(worktree_path: String) -> AppResult<()> {
+    git::actions::unstage_all(&worktree_path)
+}
+
+/// Phase 6：丢弃单个文件的改动
+#[tauri::command]
+fn discard_file(worktree_path: String, file_path: String, untracked: bool) -> AppResult<()> {
+    git::actions::discard_file(&worktree_path, &file_path, untracked)
+}
+
+/// Phase 6：丢弃全部改动（可选包含未跟踪文件）
+#[tauri::command]
+fn discard_all(worktree_path: String, include_untracked: bool) -> AppResult<()> {
+    git::actions::discard_all(&worktree_path, include_untracked)
+}
+
+/// Phase 6：游离头拉取指定远程分支
+#[tauri::command]
+fn pull_remote_branch(worktree_path: String, remote: String, branch: String) -> AppResult<()> {
+    git::actions::pull_remote_branch(&worktree_path, &remote, &branch)
+}
+
+/// Phase 6：游离头新建分支并推送（推送后工作区即绑定该分支）
+#[tauri::command]
+fn push_new_branch(worktree_path: String, branch: String, remote: String) -> AppResult<()> {
+    git::actions::push_new_branch(&worktree_path, &branch, &remote)
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -275,7 +372,22 @@ fn main() {
             skip_operation,
             get_conflict_file,
             save_conflict_resolution,
-            resolve_conflict_side
+            resolve_conflict_side,
+            load_projects,
+            touch_project,
+            remove_project,
+            init_project,
+            clone_project,
+            create_branch,
+            delete_branch,
+            rename_branch,
+            create_tag,
+            checkout_remote,
+            unstage_all,
+            discard_file,
+            discard_all,
+            pull_remote_branch,
+            push_new_branch
         ])
         .run(tauri::generate_context!())
         .expect("BonsaiYuAn 启动失败");

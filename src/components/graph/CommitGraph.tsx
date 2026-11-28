@@ -3,6 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Empty, Spin } from 'antd';
 import { LOAD_MORE_THRESHOLD, useCommitGraph } from '@/hooks/useCommitGraph';
 import { useViewStore } from '@/stores/useViewStore';
+import { useT } from '@/i18n';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import { graphGeometry } from '@/themes/sereneTheme';
 import { CommitRow } from './CommitRow';
@@ -19,6 +20,7 @@ const MIN_LANES = 4;
  * 不使用 Table，也不做任何全量 DOM 循环。
  */
 export function CommitGraph({ worktreePath }: { worktreePath: string }) {
+  const t = useT();
   const revision = useWorkspaceStore((state) => state.revision);
   const { commits, loading, hasMore, error, loadMore } = useCommitGraph(worktreePath, revision);
   const selectedCommit = useViewStore((state) => state.selectedCommit);
@@ -64,7 +66,7 @@ export function CommitGraph({ worktreePath }: { worktreePath: string }) {
     return (
       <div className="commit-graph commit-graph--status">
         <div className="commit-graph__error">
-          <div className="commit-graph__error-title">读取提交历史失败</div>
+          <div className="commit-graph__error-title">{t('graph.loadFailed')}</div>
           <div className="commit-graph__error-detail">{error}</div>
         </div>
       </div>
@@ -75,7 +77,7 @@ export function CommitGraph({ worktreePath }: { worktreePath: string }) {
     return (
       <div className="commit-graph commit-graph--status">
         <Spin size="small" />
-        <span className="commit-graph__status-text">正在读取提交历史…</span>
+        <span className="commit-graph__status-text">{t('graph.loadingHistory')}</span>
       </div>
     );
   }
@@ -85,7 +87,7 @@ export function CommitGraph({ worktreePath }: { worktreePath: string }) {
       <div className="commit-graph commit-graph--status">
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="这个 worktree 还没有任何提交"
+          description={t('graph.empty')}
         />
       </div>
     );
@@ -123,12 +125,12 @@ export function CommitGraph({ worktreePath }: { worktreePath: string }) {
         <div className="commit-graph__footer">
           {loading ? (
             <>
-              <Spin size="small" /> <span>加载中…</span>
+              <Spin size="small" /> <span>{t('graph.loadingMore')}</span>
             </>
           ) : hasMore ? (
-            <span>已加载 {commits.length} 个提交，滚动继续加载</span>
+            <span>{t('graph.loadedPart', { count: commits.length })}</span>
           ) : (
-            <span>已加载全部 {commits.length} 个提交</span>
+            <span>{t('graph.loadedAll', { count: commits.length })}</span>
           )}
         </div>
       </div>

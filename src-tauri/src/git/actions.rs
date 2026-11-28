@@ -209,6 +209,107 @@ fn map_network_error(error: AppError) -> AppError {
     }
 }
 
+/// 取消全部暂存（CLI：`git restore --staged -- .`）。
+pub fn unstage_all(worktree_path: &str) -> AppResult<()> {
+    let cwd = Path::new(worktree_path);
+    match cli::run(cwd, &["restore", "--staged", "--", "."]) {
+        Ok(_) => Ok(()),
+        Err(error) if error.message.contains("HEAD") => {
+            cli::run(cwd, &["rm", "--cached", "-r", "--quiet", "--", "."])?;
+            Ok(())
+        }
+        Err(error) => Err(error),
+    }
+}
+
+/// 丢弃单个文件的改动。未跟踪文件直接删掉，已跟踪文件还原到 HEAD。
+pub fn discard_file(worktree_path: &str, file_path: &str, untracked: bool) -> AppResult<()> {
+    ensure_file_path(file_path)?;
+    let cwd = Path::new(worktree_path);
+
+    if untracked {
+        match cli::run(cwd, &["clean", "-fd", "--", file_path]) {
+            Ok(_) => Ok(()),
+            Err(error) if has_hint(&error, "requireForce") => Err(AppError::new(
+                "DISCARD_FAILED",
+                "无法删除未跟踪文件",
+            )
+            .with_detail(error.message)),
+            Err(error) => Err(error),
+        }
+    } else {
+        match cli::run(
+            cwd,
+            &["restore", "--source=HEAD", "--staged", "--worktree", "--", file_path],
+        ) {
+            Ok(_) => Ok(()),
+            Err(error) if has_hint(&error, "HEAD") => Err(AppError::new(
+                "DISCARD_FAILED",
+                "仓库还没有提交，无法把该文件还原到提交版本",
+            )),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+/// 丢弃全部改动；`include_untracked` 时连未跟踪文件一起清理。
+pub fn discard_all(worktree_path: &str, include_untracked: bool) -> AppResult<()> {
+    let cwd = Path::new(worktree_path);
+    match cli::run(
+        cwd,
+        &["restore", "--source=HEAD", "--staged", "--worktree", "--", "."],
+    ) {
+        Ok(_) => {}
+        // 空仓库没有 HEAD：先把索引清空，让所有内容退回未跟踪，交给 clean 处理
+        Err(error) if has_hint(&error, "HEAD") => {
+            cli::run(cwd, &["rm", "--cached", "-r", "--quiet", "--", "."]).ok();
+        }
+        Err(error) => return Err(error),
+    }
+
+    if include_untracked {
+        cli::run(cwd, &["clean", "-fd"])?;
+    }
+    Ok(())
+}
+
+/// 游离头拉取：显式指定远端与分支（CLI：`git pull --ff-only <remote> <branch>`）。
+pub fn pull_remote_branch(worktree_path: &str, remote: &str, branch: &str) -> AppResult<()> {
+    if remote.trim().is_empty() || branch.trim().is_empty() {
+        return Err(AppError::new("INVALID_ARGUMENT", "远端与分支名不能为空"));
+    }
+    run_network(worktree_path, &["pull", "--ff-only", remote, branch])
+}
+
+/// 游离头推送：先建本地分支并切换，再推送到远端并建立跟踪。
+///
+/// 界面里只允许「新建分支 → 推送 → 绑定」这一条路，避免把游离头直接推到已有分支上。
+pub fn push_new_branch(worktree_path: &str, branch: &str, remote: &str) -> AppResult<()> {
+    if branch.trim().is_empty()
+        || !git2::Reference::is_valid_name(&format!("refs/heads/{branch}"))
+    {
+        return Err(AppError::new(
+            "INVALID_BRANCH_NAME",
+            format!("分支名不合法：{branch}"),
+        ));
+    }
+    if remote.trim().is_empty() {
+        return Err(AppError::new("INVALID_ARGUMENT", "远端名不能为空"));
+    }
+
+    let cwd = Path::new(worktree_path);
+    let reference = format!("refs/heads/{branch}");
+    if cli::run(cwd, &["rev-parse", "--verify", "--quiet", &reference]).is_ok() {
+        return Err(AppError::new(
+            "BRANCH_ALREADY_EXISTS",
+            format!("本地已存在同名分支：{branch}"),
+        ));
+    }
+
+    cli::run(cwd, &["switch", "-c", branch])?;
+    run_network(worktree_path, &["push", "-u", remote, branch])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -309,4 +410,53 @@ mod tests {
             assert_eq!(mapped.code, expected, "映射失败：{message}");
         }
     }
+    #[test]
+    fn unstage_all_moves_every_change_back() {
+        let sandbox = Sandbox::new("action-unstage-all");
+        let repo = sandbox.repo_with_commit("a.txt", "one\n");
+        testkit::write(&repo, "a.txt", "one\ntwo\n");
+        testkit::write(&repo, "b.txt", "new\n");
+        let path = path_of(&repo);
+
+        stage_all(&path).expect("暂存全部");
+        unstage_all(&path).expect("取消暂存全部");
+
+        let status = testkit::status_porcelain(&repo);
+        assert!(status.contains(" M a.txt"), "{status}");
+        assert!(status.contains("?? b.txt"), "{status}");
+    }
+
+    #[test]
+    fn discard_file_restores_tracked_and_removes_untracked() {
+        let sandbox = Sandbox::new("action-discard-file");
+        let repo = sandbox.repo_with_commit("a.txt", "one\n");
+        testkit::write(&repo, "a.txt", "changed\n");
+        testkit::write(&repo, "loose.txt", "temp\n");
+        let path = path_of(&repo);
+
+        discard_file(&path, "a.txt", false).expect("还原已跟踪文件");
+        assert_eq!(testkit::read(&repo, "a.txt"), "one\n");
+
+        discard_file(&path, "loose.txt", true).expect("删除未跟踪文件");
+        assert!(!repo.join("loose.txt").exists());
+    }
+
+    #[test]
+    fn discard_all_with_untracked_cleans_worktree() {
+        let sandbox = Sandbox::new("action-discard-all");
+        let repo = sandbox.repo_with_commit("a.txt", "one\n");
+        testkit::write(&repo, "a.txt", "changed\n");
+        testkit::write(&repo, "loose.txt", "temp\n");
+        testkit::write(&repo, "nested/deep.txt", "deep\n");
+        let path = path_of(&repo);
+
+        stage_all(&path).expect("暂存");
+        discard_all(&path, true).expect("丢弃全部");
+
+        assert_eq!(testkit::read(&repo, "a.txt"), "one\n");
+        assert!(!repo.join("loose.txt").exists());
+        assert!(!repo.join("nested").exists());
+        assert!(testkit::status_porcelain(&repo).trim().is_empty());
+    }
+
 }

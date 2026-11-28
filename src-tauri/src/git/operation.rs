@@ -200,8 +200,10 @@ pub fn state(worktree_path: &str) -> AppResult<OperationState> {
 /// rebase 时 ours 是底板（upstream）、theirs 是正在重放的提交。标签必须由这里统一给出，
 /// 前端不要自己猜，否则「保留我的」会在 rebase 下悄悄丢掉用户的改动。
 pub fn conflict_labels(kind: &str) -> (String, String) {
+    // 返回语言无关的角色键，由前端按 i18n 渲染：
+    // current=当前分支、incoming=被合入的分支、upstream=上游、replay=待重放的提交。
     match kind {
-        "rebase" => ("上游（ours）".to_string(), "待重放的提交（theirs）".to_string()),
-        _ => ("当前分支（ours）".to_string(), "被合入的分支（theirs）".to_string()),
+        "rebase" => ("upstream".to_string(), "replay".to_string()),
+        _ => ("current".to_string(), "incoming".to_string()),
     }
 }

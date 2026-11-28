@@ -1,99 +1,96 @@
 import { useEffect } from 'react';
-import { Button, Tabs } from 'antd';
+import { Button, Tabs, Typography } from 'antd';
 import { FolderOpenOutlined } from '@ant-design/icons';
+import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { useRepoStore } from '@/stores/useRepoStore';
-import { useViewStore, type MainView } from '@/stores/useViewStore';
+import { useProjectStore } from '@/stores/useProjectStore';
 import { useNavStore } from '@/stores/useNavStore';
-import { useOpenRepo } from '@/hooks/useOpenRepo';
+import { useViewStore } from '@/stores/useViewStore';
+import { useT } from '@/i18n';
+import { ActionBar } from '@/components/layout/ActionBar';
 import { CommitGraph } from '@/components/graph/CommitGraph';
 import { WorkspaceView } from '@/components/workspace/WorkspaceView';
 import { StashView } from '@/components/workspace/StashView';
-import { ActionBar } from './ActionBar';
-import { OperationBanner } from '@/components/merge/OperationBanner';
-import { useOperationStore } from '@/stores/useOperationStore';
+
+function Welcome() {
+  const t = useT();
+  const openProject = useProjectStore((state) => state.openProject);
+  const selectNav = useNavStore((state) => state.select);
+
+  const pick = async () => {
+    const picked = await openDialog({ directory: true, multiple: false });
+    if (typeof picked !== 'string') return;
+    const opened = await openProject(picked);
+    if (!opened) return;
+    const branch = useRepoStore.getState().currentBranch;
+    if (branch) selectNav({ type: 'LOCAL_BRANCH', name: branch });
+  };
+
+  return (
+    <div className="right-pane__welcome">
+      <div className="welcome-mark">🌿</div>
+      <Typography.Title level={3} style={{ marginBottom: 4 }}>
+        {t('app.title')}
+      </Typography.Title>
+      <Typography.Paragraph type="secondary">{t('app.tagline')}</Typography.Paragraph>
+      <Typography.Paragraph type="secondary">{t('app.welcomeHint')}</Typography.Paragraph>
+      <Button type="primary" icon={<FolderOpenOutlined />} onClick={() => void pick()}>
+        {t('app.openProject')}
+      </Button>
+    </div>
+  );
+}
 
 export function RightPane() {
+  const t = useT();
   const repo = useRepoStore((state) => state.repo);
   const worktreePath = useRepoStore((state) => state.currentWorktreePath);
+  const selection = useNavStore((state) => state.selection);
   const mainView = useViewStore((state) => state.mainView);
   const setMainView = useViewStore((state) => state.setMainView);
-  const selectCommit = useViewStore((state) => state.selectCommit);
-  const selection = useNavStore((state) => state.selection);
-  const openRepoAction = useOpenRepo();
-  const loadOperation = useOperationStore((state) => state.load);
 
-  // 切换 worktree 后旧的提交选中项已无意义，这里统一清空一次。
-  useEffect(() => {
-    selectCommit(null);
-  }, [worktreePath, selectCommit]);
+  const isLocalBranch = selection?.type === 'LOCAL_BRANCH';
+  const isStash = selection?.type === 'STASH';
 
-  // 切换 worktree 后重新读取合并 / 变基状态（进行中的操作属于具体工作区）
   useEffect(() => {
-    void loadOperation();
-  }, [worktreePath, loadOperation]);
+    if (!isLocalBranch && mainView !== 'COMMIT_GRAPH') setMainView('COMMIT_GRAPH');
+  }, [isLocalBranch, mainView, setMainView]);
 
   if (!repo) {
     return (
       <main className="right-pane">
-        <div className="right-pane__welcome">
-          <div className="right-pane__welcome-mark" aria-hidden>
-            🌿
-          </div>
-          <h1>BonsaiYuAn</h1>
-          <p>跨平台 Git 桌面客户端 · 彩色提交曲线 · 多工作区（Worktree）并行开发</p>
-          <Button type="primary" icon={<FolderOpenOutlined />} onClick={() => void openRepoAction()}>
-            打开仓库
-          </Button>
-          <div className="right-pane__welcome-hint">
-            Phase 5 已完成：合并 / 变基、行级三栏冲突解决、暂存提交与工作区 Diff
-          </div>
-        </div>
+        <Welcome />
       </main>
     );
   }
 
   return (
     <main className="right-pane">
-      <ActionBar />
-      <OperationBanner />
-      <section className="right-pane__view">
-        <div className="right-pane__tabs">
-          <Tabs
-            activeKey={mainView}
-            onChange={(key) => setMainView(key as MainView)}
-            items={[
-              { key: 'COMMIT_GRAPH', label: '提交历史' },
-              { key: 'FILE_LIST', label: '文件状态' },
-            ]}
-          />
-        </div>
+      {isLocalBranch && (
+        <Tabs
+          className="right-pane__tabs"
+          activeKey={mainView}
+          onChange={(key) => setMainView(key as typeof mainView)}
+          items={[
+            { key: 'FILE_LIST', label: t('workspace.title') },
+            { key: 'COMMIT_GRAPH', label: t('graph.history') },
+          ]}
+        />
+      )}
 
-        {mainView === 'COMMIT_GRAPH' && worktreePath ? (
-          <div className="right-pane__content right-pane__content--flush">
-            <CommitGraph worktreePath={worktreePath} />
-          </div>
-        ) : selection.type === 'STASH' ? (
-          <div className="right-pane__content right-pane__content--flush">
-            <StashView index={selection.index} />
-          </div>
-        ) : selection.type === 'WORKSPACE' ? (
-          <div className="right-pane__content right-pane__content--flush">
-            <WorkspaceView />
-          </div>
+      <ActionBar />
+
+      <div className={`right-pane__content${isStash || (isLocalBranch && mainView === 'FILE_LIST') ? ' right-pane__content--flush' : ''}`}>
+        {isStash && selection.type === 'STASH' ? (
+          <StashView index={selection.index} />
+        ) : isLocalBranch && mainView === 'FILE_LIST' && worktreePath ? (
+          <WorkspaceView branch={selection.name} />
+        ) : worktreePath ? (
+          <CommitGraph worktreePath={worktreePath} />
         ) : (
-          <div className="right-pane__content">
-            <div className="placeholder-note">
-              <FolderOpenOutlined style={{ fontSize: 28, opacity: 0.35 }} />
-              <div className="placeholder-note__title" style={{ marginTop: 12 }}>
-                分支与标签的历史视图尚未接入
-              </div>
-              <div className="placeholder-note__hint">
-                切换到「提交历史」可以查看完整曲线；按分支筛选会在后续阶段接入。
-              </div>
-            </div>
-          </div>
+          <div className="placeholder-note">{t('app.loading')}</div>
         )}
-      </section>
+      </div>
     </main>
   );
 }

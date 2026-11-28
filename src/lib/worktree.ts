@@ -46,6 +46,24 @@ export function isAbsolutePath(path: string): boolean {
   return path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path) || path.startsWith('\\\\');
 }
 
+/** 7 位小写字母 + 数字，用于游离头工作区的默认目录名。 */
+export function randomSuffix(length = 7): string {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let suffix = '';
+  for (let index = 0; index < length; index += 1) {
+    suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return suffix;
+}
+
+/** 游离头工作区的推荐路径：`{项目名}-{7 位随机}`。 */
+export function deriveDetachedTarget(repoPath: string): string {
+  const name = repoPath.split(/[\\/]/).filter(Boolean).pop() ?? 'repo';
+  const { parent, separator } = splitParent(repoPath);
+  const dirName = `${name}-${randomSuffix()}`;
+  return parent ? `${parent}${separator}${dirName}` : dirName;
+}
+
 /** 与 Rust 端 `validate_branch_name` 对齐的轻量校验，返回错误文案或 null。 */
 export function validateBranchName(name: string): string | null {
   const value = name.trim();

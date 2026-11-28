@@ -1,360 +1,401 @@
-import { useState, type ReactNode } from 'react';
-import { App, Button, Input, Popconfirm, Tag, Tooltip } from 'antd';
+import { useMemo, useState } from 'react';
+import {
+  App,
+  Button,
+  Dropdown,
+  Input,
+  Modal,
+  Popconfirm,
+  Select,
+  Space,
+  Tag,
+  Typography,
+} from 'antd';
 import {
   BranchesOutlined,
-  FileTextOutlined,
-  InboxOutlined,
-  TagOutlined,
   CloudOutlined,
-  ExportOutlined,
+  DownOutlined,
+  MoreOutlined,
+  TagOutlined,
 } from '@ant-design/icons';
+import { useRepoStore, useWorktreeForBranch } from '@/stores/useRepoStore';
 import { useNavStore } from '@/stores/useNavStore';
-import { useRepoStore } from '@/stores/useRepoStore';
-import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import { useOperationStore } from '@/stores/useOperationStore';
+import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import { useViewStore } from '@/stores/useViewStore';
-import { PhaseButton } from '@/components/common/PhaseButton';
+import { useT } from '@/i18n';
 import { formatErrorDetail } from '@/api/errors';
-import { basename } from '@/lib/path';
-
-/**
- * 右栏上半部的动态操作区（技术方案 4.3.2 的 Action Matrix）。
- *
- * 按钮按左栏选中的节点切换：工作区、本地分支、远程分支、标签、贮藏各有自己的
- * 动作集合。Checkout / Commit / Stash / Fetch 已在 Phase 3、Phase 4 接线，
- * 剩下的 Merge / Rebase / 删除标签等仍 disabled，等待后续阶段。
- */
-function ActionShell({
-  title,
-  subtitle,
-  extra,
-  children,
-}: {
-  title: ReactNode;
-  subtitle: string;
-  extra?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="action-bar">
-      <div className="action-bar__context">
-        <div className="action-bar__title">
-          {title}
-          {extra}
-        </div>
-        <div className="action-bar__subtitle">{subtitle}</div>
-      </div>
-      {children}
-    </div>
-  );
-}
+import { hasLocalBranch, localNameForRemote } from '@/lib/gitRefs';
+import type { AppErrorPayload } from '@/api/types';
 
 export function ActionBar() {
-  const { message, modal } = App.useApp();
+  const t = useT();
+  const { modal, message } = App.useApp();
   const selection = useNavStore((state) => state.selection);
-  const repo = useRepoStore((state) => state.repo);
+  const resetNav = useNavStore((state) => state.reset);
+
+  const branches = useRepoStore((state) => state.branches);
   const currentBranch = useRepoStore((state) => state.currentBranch);
-  const worktrees = useRepoStore((state) => state.worktrees);
   const currentWorktreePath = useRepoStore((state) => state.currentWorktreePath);
-  const checkoutBranch = useRepoStore((state) => state.checkoutBranch);
+  const worktrees = useRepoStore((state) => state.worktrees);
+  const isDetached = useRepoStore((state) => state.isDetached);
+  const selectBranch = useRepoStore((state) => state.selectBranch);
+  const checkoutRemote = useRepoStore((state) => state.checkoutRemote);
+  const deleteBranch = useRepoStore((state) => state.deleteBranch);
+  const renameBranch = useRepoStore((state) => state.renameBranch);
+
   const mergeBranch = useOperationStore((state) => state.merge);
   const rebaseOnto = useOperationStore((state) => state.rebase);
-  const operationBusy = useOperationStore((state) => state.busy);
+  const applyStash = useWorkspaceStore((state) => state.stashApply);
+  const popStash = useWorkspaceStore((state) => state.stashPop);
+  const dropStash = useWorkspaceStore((state) => state.stashDrop);
+  const setMainView = useViewStore((state) => state.setMainView);
+  const setSelectedFile = useViewStore((state) => state.selectFile);
 
-  /** 合并 / 变基成功或进入冲突态后，把用户带到能解决冲突的地方。 */
-  const afterOperation = (status: string, conflicts: number, doneText: string) => {
-    if (status === 'clean') {
-      message.success(doneText);
+  const [mergeSource, setMergeSource] = useState<string | undefined>();
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState('');
+  const [remoteCheckoutOpen, setRemoteCheckoutOpen] = useState(false);
+  const [remoteCheckoutName, setRemoteCheckoutName] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  // 除主工作区外，已绑定分支的工作区不允许切换分支（后端同样会拦）。
+  const activeWorktree = worktrees.find((item) => item.path === currentWorktreePath);
+  const canSwitchBranch = !activeWorktree || activeWorktree.isMain;
+
+  const localBranchName = selection?.type === 'LOCAL_BRANCH' ? selection.name : null;
+  const remoteRef = selection?.type === 'REMOTE_BRANCH' ? selection.name : null;
+  const stashIndex = selection?.type === 'STASH' ? selection.index : null;
+  const branchWorktree = useWorktreeForBranch(localBranchName);
+
+  const mergeOptions = useMemo(() => {
+    const local = branches.local
+      .filter((branch) => branch.name !== localBranchName)
+      .map((branch) => ({
+        value: branch.name,
+        label: (
+          <span className="merge-option">
+            <BranchesOutlined /> {branch.name}
+          </span>
+        ),
+      }));
+    const remote = branches.remote.map((branch) => ({
+      value: branch.name,
+      label: (
+        <span className="merge-option">
+          <CloudOutlined /> {branch.name}
+        </span>
+      ),
+    }));
+    return [
+      { label: t('sidebar.localBranches'), options: local },
+      { label: t('sidebar.remoteBranches'), options: remote },
+    ];
+  }, [branches, localBranchName, t]);
+
+  if (!currentWorktreePath || !selection) return null;
+
+  const runMerge = async () => {
+    if (!mergeSource) return;
+    setBusy(true);
+    const outcome = await mergeBranch(mergeSource);
+    setBusy(false);
+    if (!outcome) {
+      const error = useOperationStore.getState().error;
+      if (error) message.error(`${error.message}${error.detail ? ` — ${error.detail}` : ''}`);
       return;
     }
-    useNavStore.getState().select({ type: 'WORKSPACE' });
-    useViewStore.getState().setMainView('FILE_LIST');
-    message.info(`${conflicts} 个文件冲突待解决，已在「文件状态」中列出`);
+    if (outcome.status === 'conflicted') {
+      setMainView('FILE_LIST');
+      setSelectedFile(null);
+      message.warning(t('merge.conflict'));
+    } else {
+      message.success(t('merge.done'));
+    }
+    setMergeSource(undefined);
   };
 
-  const handleMerge = (branch: string) => {
+  const runRebase = (upstream: string) => {
     modal.confirm({
-      title: `把 ${branch} 合并到 ${currentBranch ?? '当前分支'}`,
+      title: t('rebase.title'),
       content: (
         <div className="operation-confirm">
-          将使用 <code>--no-ff</code> 创建合并提交；若产生冲突会停在冲突态，解决后点顶部「继续」。
+          <Typography.Paragraph>{t('rebase.body')}</Typography.Paragraph>
+          <Typography.Paragraph type="danger" strong>
+            {t('rebase.warning')}
+          </Typography.Paragraph>
         </div>
       ),
-      okText: '开始合并',
-      cancelText: '取消',
-      onOk: async () => {
-        const outcome = await mergeBranch(branch);
-        if (!outcome) {
-          const failure = useOperationStore.getState().error;
-          message.error(failure ? formatErrorDetail(failure) : '合并失败');
-          return;
-        }
-        afterOperation(outcome.status, outcome.state.conflicted.length, `已合并 ${branch}`);
-      },
-    });
-  };
-
-  const handleRebase = (upstream: string) => {
-    modal.confirm({
-      title: `把 ${currentBranch ?? '当前分支'} 变基到 ${upstream}`,
-      content: (
-        <div className="operation-confirm">
-          变基会重写当前分支的提交（生成新的 commit hash）。若产生冲突会停在冲突态，
-          解决后点顶部「继续」，也可以「跳过」当前提交或「中止」回到变基前。
-        </div>
-      ),
-      okText: '开始变基',
+      okText: t('rebase.start'),
       okButtonProps: { danger: true },
-      cancelText: '取消',
+      cancelText: t('common.cancel'),
       onOk: async () => {
         const outcome = await rebaseOnto(upstream);
-        if (!outcome) {
-          const failure = useOperationStore.getState().error;
-          message.error(failure ? formatErrorDetail(failure) : '变基失败');
-          return;
+        if (!outcome) return;
+        if (outcome.status === 'conflicted') {
+          setMainView('FILE_LIST');
+          message.warning(t('merge.conflict'));
+        } else {
+          message.success(t('rebase.title'));
         }
-        afterOperation(outcome.status, outcome.state.conflicted.length, `已变基到 ${upstream}`);
       },
     });
   };
 
-  const [commitMessage, setCommitMessage] = useState('');
-  const files = useWorkspaceStore((state) => state.files);
-  const commit = useWorkspaceStore((state) => state.commit);
-  const stashSave = useWorkspaceStore((state) => state.stashSave);
-  const stageAll = useWorkspaceStore((state) => state.stageAll);
-  const stashApply = useWorkspaceStore((state) => state.stashApply);
-  const stashPop = useWorkspaceStore((state) => state.stashPop);
-  const stashDrop = useWorkspaceStore((state) => state.stashDrop);
-
-  if (!repo) return null;
-
-  const runStash = async (action: 'apply' | 'pop' | 'drop') => {
-    if (selection.type !== 'STASH') return;
-    const index = selection.index;
-    const failure =
-      action === 'apply'
-        ? await stashApply(index)
-        : action === 'pop'
-          ? await stashPop(index)
-          : await stashDrop(index);
-    if (failure) {
-      message.error(formatErrorDetail(failure));
-      return;
-    }
-    message.success(
-      action === 'apply' ? '已恢复到工作区' : action === 'pop' ? '已弹出到工作区' : '已删除该贮藏',
-    );
+  const runDelete = (name: string, force = false) => {
+    modal.confirm({
+      title: t('branch.deleteTitle', { name }),
+      content: force ? t('branch.forceDelete') : t('branch.deleteMergedOnly'),
+      okText: t('common.delete'),
+      okButtonProps: { danger: true },
+      cancelText: t('common.cancel'),
+      onOk: async () => {
+        const failure = await deleteBranch(name, force);
+        if (!failure) {
+          message.success(t('branch.delete', { name }));
+          if (localBranchName === name) resetNav();
+          return;
+        }
+        if (!force && failure.code === 'BRANCH_NOT_MERGED') {
+          runDelete(name, true);
+        } else {
+          message.error(`${failure.message}${failure.detail ? ` — ${failure.detail}` : ''}`);
+        }
+      },
+    });
   };
 
-  switch (selection.type) {
-    case 'WORKSPACE': {
-      const stagedCount = files.filter((file) => file.staged).length;
-
-      const handleCommit = async () => {
-        const failure = await commit(commitMessage);
-        if (failure) {
-          message.error(formatErrorDetail(failure));
-          return;
-        }
-        message.success('提交成功');
-        setCommitMessage('');
-      };
-
-      const handleStash = async () => {
-        const failure = await stashSave(commitMessage.trim() || undefined);
-        if (failure) {
-          message.error(formatErrorDetail(failure));
-          return;
-        }
-        message.success('已贮藏当前改动');
-        setCommitMessage('');
-      };
-
-      const handleStageAll = async () => {
-        const failure = await stageAll();
-        if (failure) message.error(formatErrorDetail(failure));
-      };
-
+  const titleNode = (() => {
+    if (localBranchName) {
       return (
-        <ActionShell
-          title={
-            <>
-              <FileTextOutlined /> 工作区状态
-            </>
-          }
-          subtitle={
-            stagedCount > 0
-              ? `已暂存 ${stagedCount} 个文件，填写信息后即可提交`
-              : '在下方文件列表里暂存改动，再填写提交信息'
-          }
-        >
-          <div className="action-bar__message-slot">
-            <Input
-              value={commitMessage}
-              onChange={(event) => setCommitMessage(event.target.value)}
-              placeholder="Commit message…"
-              onPressEnter={() => void handleCommit()}
-            />
-          </div>
+        <span className="action-title">
+          <BranchesOutlined /> {t('branch.current')} · {localBranchName}
+          {localBranchName === currentBranch && !isDetached && (
+            <Tag color="green" bordered={false}>
+              HEAD
+            </Tag>
+          )}
+        </span>
+      );
+    }
+    if (remoteRef) {
+      return (
+        <span className="action-title">
+          <CloudOutlined /> {remoteRef}
+        </span>
+      );
+    }
+    if (selection.type === 'TAG') {
+      return (
+        <span className="action-title">
+          <TagOutlined /> {selection.name}
+        </span>
+      );
+    }
+    return (
+      <span className="action-title">
+        <TagOutlined /> {t('stash.title')} · stash@{(stashIndex ?? 0)}
+      </span>
+    );
+  })();
+
+  const subtitle = (() => {
+    if (localBranchName) {
+      return localBranchName === currentBranch
+        ? t('branch.hintCurrent')
+        : branchWorktree
+          ? t('branch.inUse', { name: branchWorktree.isMain ? t('nav.mainWorktree') : branchWorktree.branch ?? '' })
+          : t('branch.hintOther');
+    }
+    if (remoteRef) {
+      return hasLocalBranch(branches, remoteRef)
+        ? t('branch.inUse', { name: localNameForRemote(remoteRef) })
+        : t('branch.hintRemote');
+    }
+    if (selection.type === 'TAG') return t('sidebar.tags');
+    return t('stash.title');
+  })();
+
+  const otherItems = localBranchName
+    ? [
+        {
+          key: 'rebase',
+          label: t('branch.rebase'),
+          disabled: localBranchName !== currentBranch,
+        },
+        {
+          key: 'rename',
+          label: t('branch.rename'),
+        },
+        {
+          key: 'delete',
+          label: t('branch.delete'),
+          danger: true,
+        },
+      ]
+    : [];
+
+  return (
+    <div className="action-bar">
+      <div className="action-bar__heading">
+        <div className="action-bar__title">{titleNode}</div>
+        <div className="action-bar__subtitle">{subtitle}</div>
+      </div>
+
+      <div className="action-bar__buttons">
+        {localBranchName && (
+          <>
+            {localBranchName !== currentBranch && (
+              <Button
+                type="primary"
+                disabled={!branchWorktree && !canSwitchBranch}
+                onClick={async () => {
+                  const result = await selectBranch(localBranchName);
+                  if (result && typeof result === 'object') {
+                    message.error(result.message);
+                  }
+                }}
+                title={!branchWorktree && !canSwitchBranch ? t('worktree.cannotSwitch') : undefined}
+              >
+                {t('branch.checkout')}
+              </Button>
+            )}
+            <Space.Compact>
+              <Select
+                className="merge-source"
+                value={mergeSource}
+                onChange={setMergeSource}
+                options={mergeOptions}
+                placeholder={t('merge.sourcePlaceholder')}
+                showSearch
+                optionFilterProp="value"
+                style={{ width: 220 }}
+              />
+              <Popconfirm
+                title={mergeSource ? `${mergeSource} → ${localBranchName}` : t('merge.title')}
+                description={t('merge.noFfNote')}
+                okText={t('merge.start')}
+                cancelText={t('common.cancel')}
+                disabled={!mergeSource}
+                onConfirm={() => void runMerge()}
+              >
+                <Button type="primary" ghost disabled={!mergeSource} loading={busy}>
+                  {t('branch.merge')}
+                </Button>
+              </Popconfirm>
+            </Space.Compact>
+            <Dropdown
+              menu={{
+                items: otherItems,
+                onClick: ({ key }) => {
+                  if (key === 'rebase') runRebase(localBranchName);
+                  if (key === 'rename') {
+                    setRenameValue(localBranchName);
+                    setRenameOpen(true);
+                  }
+                  if (key === 'delete') runDelete(localBranchName);
+                },
+              }}
+              trigger={['click']}
+            >
+              <Button icon={<MoreOutlined />}>
+                {t('branch.other')} <DownOutlined />
+              </Button>
+            </Dropdown>
+          </>
+        )}
+
+        {remoteRef && !hasLocalBranch(branches, remoteRef) && (
           <Button
             type="primary"
-            disabled={stagedCount === 0 || commitMessage.trim().length === 0}
-            onClick={() => void handleCommit()}
+            onClick={() => {
+              setRemoteCheckoutName(localNameForRemote(remoteRef));
+              setRemoteCheckoutOpen(true);
+            }}
           >
-            Commit
+            {t('branch.checkoutAsLocal')}
           </Button>
-          <Button onClick={() => void handleStash()}>Stash</Button>
-          <Button onClick={() => void handleStageAll()}>Stage All</Button>
-        </ActionShell>
-      );
-    }
+        )}
 
-    case 'LOCAL_BRANCH': {
-      const isCurrent = selection.name === currentBranch;
-      const owner = worktrees.find(
-        (worktree) =>
-          worktree.branch === selection.name && worktree.path !== currentWorktreePath,
-      );
-
-      const handleCheckout = async () => {
-        const failure = await checkoutBranch(selection.name);
-        if (failure) {
-          message.error(formatErrorDetail(failure));
-          return;
-        }
-        message.success(`已切换到 ${selection.name}`);
-      };
-
-      const subtitle = isCurrent
-        ? '当前分支：可 Merge / Rebase / Rename'
-        : owner
-          ? `该分支已在 ${basename(owner.path)} 中检出，同一分支只能被一个工作区占用`
-          : '非当前分支：可 Checkout / Merge / Delete';
-
-      return (
-        <ActionShell
-          title={
-            <>
-              <BranchesOutlined /> 本地分支 · {selection.name}
-            </>
-          }
-          subtitle={subtitle}
-          extra={isCurrent ? <Tag bordered={false}>HEAD</Tag> : null}
-        >
-          {!isCurrent && (
-            owner ? (
-              <Tooltip title={`已检出：${owner.path}`}>
-                <span>
-                  <Button type="primary" disabled>
-                    Checkout
-                  </Button>
-                </span>
-              </Tooltip>
-            ) : (
-              <Button type="primary" onClick={handleCheckout}>
-                Checkout
-              </Button>
-            )
-          )}
-          <Button
-            loading={operationBusy === 'merge'}
-            disabled={isCurrent}
-            title={isCurrent ? '当前分支无法合并到自己' : `git merge --no-ff ${selection.name}`}
-            onClick={() => handleMerge(selection.name)}
-          >
-            Merge
-          </Button>
-          {isCurrent ? (
-            <Button
-              loading={operationBusy === 'rebase'}
-              title={`git rebase ${selection.name}`}
-              onClick={() => handleRebase(selection.name)}
+        {stashIndex !== null && (
+          <>
+            <Button onClick={() => void applyStash(stashIndex)}>{t('stash.apply')}</Button>
+            <Button type="primary" onClick={() => void popStash(stashIndex)}>
+              {t('stash.pop')}
+            </Button>
+            <Popconfirm
+              title={t('stash.dropTitle')}
+              description={t('stash.dropBody', { ref: `stash@{${stashIndex}}` })}
+              okText={t('common.delete')}
+              okButtonProps={{ danger: true }}
+              cancelText={t('common.cancel')}
+              onConfirm={() => void dropStash(stashIndex)}
             >
-              Rebase
-            </Button>
-          ) : (
-            <PhaseButton tip="删除本地分支尚未接入">
-              <Button disabled>Delete</Button>
-            </PhaseButton>
-          )}
-        </ActionShell>
-      );
-    }
+              <Button danger>{t('stash.drop')}</Button>
+            </Popconfirm>
+          </>
+        )}
+      </div>
 
-    case 'REMOTE_BRANCH':
-      return (
-        <ActionShell
-          title={
-            <>
-              <CloudOutlined /> 远程分支 · {selection.name}
-            </>
+      <Modal
+        open={renameOpen}
+        title={t('branch.renameTitle')}
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
+        confirmLoading={busy}
+        onCancel={() => setRenameOpen(false)}
+        onOk={async () => {
+          if (!localBranchName || !renameValue.trim()) return;
+          setBusy(true);
+          const failure = await renameBranch(localBranchName, renameValue.trim());
+          setBusy(false);
+          if (failure) {
+            message.error(`${failure.message}${failure.detail ? ` — ${failure.detail}` : ''}`);
+            return;
           }
-          subtitle="远程分支只读：可切换出本地跟踪分支"
-        >
-          <PhaseButton tip="后续阶段接入">
-            <Button type="primary" disabled>
-              Checkout as local
-            </Button>
-          </PhaseButton>
-          <Button
-            loading={operationBusy === 'merge'}
-            title={`git merge --no-ff ${selection.name}`}
-            onClick={() => handleMerge(selection.name)}
-          >
-            Merge into current
-          </Button>
-        </ActionShell>
-      );
+          useNavStore.getState().select({ type: 'LOCAL_BRANCH', name: renameValue.trim() });
+          setRenameOpen(false);
+        }}
+      >
+        <Input
+          value={renameValue}
+          onChange={(event) => setRenameValue(event.target.value)}
+          onPressEnter={() => {
+            const button = document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary');
+            button?.click();
+          }}
+        />
+      </Modal>
 
-    case 'TAG':
-      return (
-        <ActionShell
-          title={
-            <>
-              <TagOutlined /> 标签 · {selection.name}
-            </>
+      <Modal
+        open={remoteCheckoutOpen}
+        title={t('branch.checkoutAsLocal')}
+        okText={t('branch.checkout')}
+        cancelText={t('common.cancel')}
+        confirmLoading={busy}
+        onCancel={() => setRemoteCheckoutOpen(false)}
+        onOk={async () => {
+          if (!remoteRef || !remoteCheckoutName.trim()) return;
+          setBusy(true);
+          const failure: AppErrorPayload | null = await checkoutRemote(
+            remoteRef,
+            remoteCheckoutName.trim(),
+          );
+          setBusy(false);
+          if (failure) {
+            message.error(formatErrorDetail(failure));
+            return;
           }
-          subtitle="标签为只读引用"
-        >
-          <PhaseButton tip="后续阶段接入">
-            <Button disabled>Checkout</Button>
-          </PhaseButton>
-          <PhaseButton tip="后续阶段接入">
-            <Button disabled>Delete</Button>
-          </PhaseButton>
-        </ActionShell>
-      );
-
-    case 'STASH':
-      return (
-        <ActionShell
-          title={
-            <>
-              <InboxOutlined /> 贮藏 · stash@{`{${selection.index}}`}
-            </>
-          }
-          subtitle="恢复到工作区后可继续编辑；弹出会同时移除该贮藏"
-        >
-          <Button icon={<ExportOutlined />} onClick={() => void runStash('apply')}>
-            Apply
-          </Button>
-          <Button type="primary" onClick={() => void runStash('pop')}>
-            Pop
-          </Button>
-          <Popconfirm
-            title="删除这个贮藏？"
-            okText="删除"
-            cancelText="取消"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => void runStash('drop')}
-          >
-            <Button danger>Drop</Button>
-          </Popconfirm>
-        </ActionShell>
-      );
-
-    default:
-      return null;
-  }
+          useNavStore.getState().select({ type: 'LOCAL_BRANCH', name: remoteCheckoutName.trim() });
+          setRemoteCheckoutOpen(false);
+        }}
+      >
+        <Typography.Paragraph type="secondary">{t('branch.hintRemote')}</Typography.Paragraph>
+        <Input
+          value={remoteCheckoutName}
+          onChange={(event) => setRemoteCheckoutName(event.target.value)}
+        />
+      </Modal>
+    </div>
+  );
 }

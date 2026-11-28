@@ -1,346 +1,344 @@
 import { useMemo, useState } from 'react';
-import { App, Button, Descriptions, Dropdown, Modal, Tag, Tooltip } from 'antd';
+import { App, Button, Dropdown, Modal, Radio, Space, Tag, Tooltip, Typography } from 'antd';
 import type { MenuProps } from 'antd';
 import {
-  AppstoreOutlined,
   BranchesOutlined,
-  CheckOutlined,
   CloudDownloadOutlined,
   CloudUploadOutlined,
+  DeleteOutlined,
+  DownloadOutlined,
   DownOutlined,
   FolderOpenOutlined,
+  FolderOutlined,
   PlusOutlined,
+  ReloadOutlined,
   SettingOutlined,
-  SyncOutlined,
 } from '@ant-design/icons';
+import { open as openDialog } from '@tauri-apps/plugin-dialog';
+import { useProjectStore } from '@/stores/useProjectStore';
 import { useRepoStore } from '@/stores/useRepoStore';
+import { useNavStore } from '@/stores/useNavStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
-import { useOpenRepo } from '@/hooks/useOpenRepo';
 import { workspaceApi } from '@/api/git';
 import { normalizeError } from '@/api/errors';
+import { useT, useI18nStore, type Locale } from '@/i18n';
 import { basename } from '@/lib/path';
-import { formatErrorDetail } from '@/api/errors';
+import type { ProjectEntry, WorktreeInfo } from '@/api/types';
 import { CreateWorktreeModal } from '@/components/worktree/CreateWorktreeModal';
 import { WorktreeManagerModal } from '@/components/worktree/WorktreeManagerModal';
+import {
+  CloneProjectModal,
+  NewProjectModal,
+  RemoveProjectModal,
+} from '@/components/project/ProjectModals';
+import { DetachedSyncModal } from '@/components/layout/DetachedSyncModal';
 
-/** 项目/Worktree 下拉里的一项：名称 + 分支 + 完整路径。 */
-function WorktreeMenuLabel({
-  path,
-  branch,
-  isMain,
-  isCurrent,
-}: {
-  path: string;
-  branch: string | null;
-  isMain: boolean;
-  isCurrent: boolean;
-}) {
-  return (
-    <span className="wt-menu-item">
-      <span className="wt-menu-item__row">
-        <span className="wt-menu-item__name">{basename(path)}</span>
-        {isMain && (
-          <Tag bordered={false} color="default" className="wt-menu-item__badge">
-            主工作区
-          </Tag>
-        )}
-        {isCurrent && (
-          <Tag bordered={false} color="green" className="wt-menu-item__badge">
-            当前
-          </Tag>
-        )}
-      </span>
-      <span className="wt-menu-item__row wt-menu-item__meta">
-        <BranchesOutlined />
-        <span>{branch ?? 'detached HEAD'}</span>
-      </span>
-    </span>
-  );
+function worktreeLabel(worktree: WorktreeInfo, mainLabel: string): string {
+  if (worktree.isMain) return mainLabel;
+  return worktree.branch ?? basename(worktree.path);
 }
 
 export function TopNav() {
+  const t = useT();
   const { message } = App.useApp();
-  const repo = useRepoStore((state) => state.repo);
-  const worktrees = useRepoStore((state) => state.worktrees);
-  const currentBranch = useRepoStore((state) => state.currentBranch);
-  const baseBranch = useRepoStore((state) => state.baseBranch);
-  const branches = useRepoStore((state) => state.branches);
-  const currentWorktreePath = useRepoStore((state) => state.currentWorktreePath);
-  const selectWorktree = useRepoStore((state) => state.selectWorktree);
-  const setBaseBranch = useRepoStore((state) => state.setBaseBranch);
-  const checkoutBranch = useRepoStore((state) => state.checkoutBranch);
-  const openRepoAction = useOpenRepo();
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [managerOpen, setManagerOpen] = useState(false);
-  const [netBusy, setNetBusy] = useState<'fetch' | 'pull' | 'push' | null>(null);
+  const projects = useProjectStore((state) => state.projects);
+  const currentProjectPath = useProjectStore((state) => state.currentProjectPath);
+  const openProject = useProjectStore((state) => state.openProject);
 
+  const worktrees = useRepoStore((state) => state.worktrees);
+  const currentWorktreePath = useRepoStore((state) => state.currentWorktreePath);
+  const isDetached = useRepoStore((state) => state.isDetached);
+  const selectWorktree = useRepoStore((state) => state.selectWorktree);
+  const refreshHead = useRepoStore((state) => state.refreshHead);
   const refreshBranches = useRepoStore((state) => state.refreshBranches);
   const refreshWorktrees = useRepoStore((state) => state.refreshWorktrees);
-  const loadWorkspace = useWorkspaceStore((state) => state.load);
+  const selectNav = useNavStore((state) => state.select);
 
-  const runNetwork = async (action: 'fetch' | 'pull' | 'push') => {
-    if (!currentWorktreePath || netBusy) return;
-    setNetBusy(action);
+  const [createWorktreeOpen, setCreateWorktreeOpen] = useState(false);
+  const [managerOpen, setManagerOpen] = useState(false);
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [cloneOpen, setCloneOpen] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<ProjectEntry | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [detachedMode, setDetachedMode] = useState<'pull' | 'push' | null>(null);
+  const [netBusy, setNetBusy] = useState<'fetch' | 'pull' | 'push' | null>(null);
+
+  const locale = useI18nStore((state) => state.locale);
+  const setLocale = useI18nStore((state) => state.setLocale);
+
+  const currentProject = useMemo(
+    () => projects.find((project) => project.path === currentProjectPath) ?? null,
+    [projects, currentProjectPath],
+  );
+  const currentWorktree = worktrees.find((worktree) => worktree.path === currentWorktreePath) ?? null;
+
+  const projectItems: MenuProps['items'] = [
+    {
+      type: 'group',
+      label: t('nav.recentProjects'),
+      children: projects.length
+        ? projects.map((project) => ({
+            key: `project:${project.path}`,
+            label: (
+              <div className="menu-row">
+                <span className="menu-row__name">{project.name}</span>
+                {project.path === currentProjectPath && (
+                  <Tag color="green" bordered={false}>
+                    {t('nav.current')}
+                  </Tag>
+                )}
+                <button
+                  type="button"
+                  className="menu-row__action"
+                  title={t('project.remove')}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setRemoveTarget(project);
+                  }}
+                >
+                  <DeleteOutlined />
+                </button>
+              </div>
+            ),
+          }))
+        : [
+            {
+              key: 'empty',
+              label: <span className="menu-empty">{t('nav.noProjects')}</span>,
+              disabled: true,
+            },
+          ],
+    },
+    { type: 'divider' },
+    { key: 'new-project', icon: <PlusOutlined />, label: t('nav.newProject') },
+    { key: 'import-project', icon: <FolderOpenOutlined />, label: t('nav.importProject') },
+    { key: 'clone-project', icon: <DownloadOutlined />, label: t('nav.cloneProject') },
+    { type: 'divider' },
+    {
+      key: 'remove-project',
+      icon: <DeleteOutlined />,
+      danger: true,
+      disabled: !currentProject,
+      label: t('nav.removeProject'),
+    },
+  ];
+
+  const worktreeItems: MenuProps['items'] = [
+    ...worktrees.map((worktree) => ({
+      key: `worktree:${worktree.path}`,
+      label: (
+        <div className="menu-row">
+          <span className="menu-row__name">{worktreeLabel(worktree, t('nav.mainWorktree'))}</span>
+          {worktree.branch && <span className="menu-row__hint">{worktree.branch}</span>}
+          {worktree.isDetached && <span className="menu-row__hint">{t('worktree.detached')}</span>}
+          {worktree.path === currentWorktreePath && (
+            <Tag color="green" bordered={false}>
+              {t('nav.current')}
+            </Tag>
+          )}
+        </div>
+      ),
+    })),
+    { type: 'divider' },
+    { key: 'new-worktree', icon: <PlusOutlined />, label: t('nav.newWorktree') },
+    { key: 'manage-worktrees', icon: <FolderOutlined />, label: t('nav.manageWorktrees') },
+  ];
+
+  const handleProjectMenu: MenuProps['onClick'] = async ({ key }) => {
+    if (key.startsWith('project:')) {
+      const path = key.slice('project:'.length);
+      const opened = await openProject(path);
+      if (opened) {
+        const branch = useRepoStore.getState().currentBranch;
+        if (branch) selectNav({ type: 'LOCAL_BRANCH', name: branch });
+        else useNavStore.getState().reset();
+        message.success(t('project.opened', { name: basename(path) }));
+      }
+      return;
+    }
+    switch (key) {
+      case 'new-project':
+        setNewProjectOpen(true);
+        break;
+      case 'import-project': {
+        const picked = await openDialog({ directory: true, multiple: false, title: t('nav.importProject') });
+        if (typeof picked !== 'string') return;
+        const opened = await openProject(picked);
+        if (opened) {
+          const branch = useRepoStore.getState().currentBranch;
+          if (branch) selectNav({ type: 'LOCAL_BRANCH', name: branch });
+          else useNavStore.getState().reset();
+        }
+        break;
+      }
+      case 'clone-project':
+        setCloneOpen(true);
+        break;
+      case 'remove-project':
+        if (currentProject) setRemoveTarget(currentProject);
+        break;
+      default:
+        break;
+    }
+  };
+
+  const handleWorktreeMenu: MenuProps['onClick'] = async ({ key }) => {
+    if (key.startsWith('worktree:')) {
+      const path = key.slice('worktree:'.length);
+      await selectWorktree(path);
+      const branch = useRepoStore.getState().currentBranch;
+      if (branch) selectNav({ type: 'LOCAL_BRANCH', name: branch });
+      else useNavStore.getState().reset();
+      return;
+    }
+    if (key === 'new-worktree') setCreateWorktreeOpen(true);
+    if (key === 'manage-worktrees') setManagerOpen(true);
+  };
+
+  const runNetwork = async (kind: 'fetch' | 'pull' | 'push') => {
+    if (!currentWorktreePath) return;
+    if (isDetached && kind !== 'fetch') {
+      setDetachedMode(kind);
+      return;
+    }
+    setNetBusy(kind);
     try {
-      await workspaceApi[action](currentWorktreePath);
-      await Promise.all([refreshBranches(), refreshWorktrees(), loadWorkspace()]);
-      message.success(
-        action === 'fetch' ? '已拉取远程更新' : action === 'pull' ? '已快进到最新提交' : '已推送',
-      );
+      await workspaceApi[kind](currentWorktreePath);
+      await refreshHead();
+      await refreshBranches();
+      await refreshWorktrees();
+      await useWorkspaceStore.getState().refresh();
+      message.success(t(`nav.${kind}`));
     } catch (error) {
-      message.error(formatErrorDetail(normalizeError(error)));
+      message.error(normalizeError(error).message);
     } finally {
       setNetBusy(null);
     }
   };
 
-  const activeWorktree = useMemo(
-    () => worktrees.find((wt) => wt.path === currentWorktreePath) ?? null,
-    [currentWorktreePath, worktrees],
-  );
-
-  const repoMenuItems = useMemo<MenuProps['items']>(() => {
-    const items: MenuProps['items'] = [];
-
-    if (worktrees.length > 0) {
-      items.push({
-        type: 'group',
-        key: 'worktree-group',
-        label: '工作区（Worktree）',
-        children: worktrees.map((wt) => ({
-          key: `wt:${wt.path}`,
-          label: (
-            <WorktreeMenuLabel
-              path={wt.path}
-              branch={wt.branch}
-              isMain={wt.isMain}
-              isCurrent={wt.path === currentWorktreePath}
-            />
-          ),
-        })),
-      });
-      items.push({ type: 'divider' });
-    }
-
-    items.push({
-      key: 'open',
-      icon: <FolderOpenOutlined />,
-      label: '打开仓库…',
-    });
-    items.push({
-      key: 'create-worktree',
-      icon: <PlusOutlined />,
-      label: '新建 Worktree…',
-      disabled: worktrees.length === 0,
-    });
-    items.push({
-      key: 'manage-worktrees',
-      icon: <AppstoreOutlined />,
-      label: '管理工作区…',
-      disabled: worktrees.length === 0,
-    });
-
-    return items;
-  }, [currentWorktreePath, worktrees]);
-
-  const handleRepoMenuClick: MenuProps['onClick'] = async ({ key }) => {
-    if (key === 'open') {
-      await openRepoAction();
-      return;
-    }
-    if (key === 'create-worktree') {
-      setCreateOpen(true);
-      return;
-    }
-    if (key === 'manage-worktrees') {
-      setManagerOpen(true);
-      return;
-    }
-    if (key.startsWith('wt:')) {
-      await selectWorktree(key.slice(3));
-    }
-  };
-
-  /** 当前工作区能切过去的分支：被别的工作区占用的置灰并标出占用者。 */
-  const branchMenuItems = useMemo<MenuProps['items']>(
-    () =>
-      branches.local.map((branch) => {
-        const owner = worktrees.find(
-          (worktree) => worktree.branch === branch.name && worktree.path !== currentWorktreePath,
-        );
-        return {
-          key: `co:${branch.name}`,
-          icon: branch.name === currentBranch ? <CheckOutlined /> : undefined,
-          label: owner ? `${branch.name}（已检出：${basename(owner.path)}）` : branch.name,
-          disabled: Boolean(owner),
-        };
-      }),
-    [branches.local, currentBranch, currentWorktreePath, worktrees],
-  );
-
-  const handleBranchMenuClick: MenuProps['onClick'] = async ({ key }) => {
-    if (!key.startsWith('co:')) return;
-    const branch = key.slice(3);
-    const failure = await checkoutBranch(branch);
-    if (failure) {
-      message.error(formatErrorDetail(failure));
-      return;
-    }
-    message.success(`已切换到 ${branch}`);
-  };
-
-  const baseBranchItems = useMemo<MenuProps['items']>(
-    () =>
-      branches.local.map((branch) => ({
-        key: branch.name,
-        label: branch.name,
-      })),
-    [branches.local],
-  );
-
   return (
-    <>
-      <header className="top-nav">
+    <header className="top-nav">
+      <div className="top-nav__left">
         <Dropdown
+          menu={{ items: projectItems, onClick: handleProjectMenu }}
           trigger={['click']}
-          menu={{
-            items: repoMenuItems,
-            onClick: handleRepoMenuClick,
-            // 让下拉在点击后保持宽度稳定
-            style: { minWidth: 280 },
-          }}
           placement="bottomLeft"
         >
-          <button
-            type="button"
-            className={`top-nav__repo-trigger${repo ? '' : ' is-empty'}`}
-            title={repo ? repo.rootPath : '打开一个本地 Git 仓库'}
-          >
-            <FolderOpenOutlined />
-            <span className="top-nav__repo-name">{repo ? repo.name : '打开仓库'}</span>
-            {repo && activeWorktree && !activeWorktree.isMain && (
-              <span className="top-nav__repo-worktree">· {basename(activeWorktree.path)}</span>
-            )}
-            <DownOutlined style={{ fontSize: 10, opacity: 0.5 }} />
-          </button>
+          <Button type="text" className="top-nav__context">
+            <FolderOutlined />
+            <span className="top-nav__context-name">
+              {currentProject?.name ?? t('nav.projects')}
+            </span>
+            <DownOutlined className="top-nav__caret" />
+          </Button>
         </Dropdown>
 
-        {repo && (
-          <>
-            <div className="top-nav__divider" />
+        <span className="top-nav__sep">｜</span>
 
-            <Tooltip title="对比基线分支（Phase 2 用于计算 ahead / behind）">
-              <Dropdown
-                trigger={['click']}
-                disabled={branches.local.length === 0}
-                menu={{
-                  items: baseBranchItems,
-                  selectable: true,
-                  selectedKeys: baseBranch ? [baseBranch] : [],
-                  onClick: ({ key }) => setBaseBranch(key),
-                }}
-              >
-                <span className="top-nav__chip top-nav__chip--clickable">
-                  <span aria-hidden>⤴</span>
-                  <strong>{baseBranch ?? '无基线'}</strong>
-                  <DownOutlined style={{ fontSize: 9, opacity: 0.5 }} />
-                </span>
-              </Dropdown>
-            </Tooltip>
-
-            <Tooltip title="切换当前工作区的分支">
-              <Dropdown
-                trigger={['click']}
-                disabled={branches.local.length === 0 || repo.isDetached}
-                menu={{
-                  items: branchMenuItems,
-                  onClick: handleBranchMenuClick,
-                  style: { minWidth: 220, maxHeight: 360, overflow: 'auto' },
-                }}
-              >
-                <span className="top-nav__chip top-nav__chip--clickable">
-                  <BranchesOutlined style={{ fontSize: 11 }} />
-                  <strong>{currentBranch ?? 'detached HEAD'}</strong>
-                  <DownOutlined style={{ fontSize: 9, opacity: 0.5 }} />
-                </span>
-              </Dropdown>
-            </Tooltip>
-          </>
-        )}
-
-        <div className="top-nav__spacer" />
-
-        <Tooltip title="fetch --all --prune：只更新远程跟踪分支，不改工作区">
-          <span>
-            <Button
-              size="small"
-              icon={<SyncOutlined />}
-              loading={netBusy === 'fetch'}
-              disabled={!currentWorktreePath || (netBusy !== null && netBusy !== 'fetch')}
-              onClick={() => void runNetwork('fetch')}
-            >
-              Fetch
-            </Button>
-          </span>
-        </Tooltip>
-        <Tooltip title="pull --ff-only：只能快进，需要合并时请用命令行">
-          <span>
-            <Button
-              size="small"
-              icon={<CloudDownloadOutlined />}
-              loading={netBusy === 'pull'}
-              disabled={!currentWorktreePath || (netBusy !== null && netBusy !== 'pull')}
-              onClick={() => void runNetwork('pull')}
-            >
-              Pull
-            </Button>
-          </span>
-        </Tooltip>
-        <Tooltip title="push 当前分支到其上游分支">
-          <span>
-            <Button
-              size="small"
-              icon={<CloudUploadOutlined />}
-              loading={netBusy === 'push'}
-              disabled={!currentWorktreePath || (netBusy !== null && netBusy !== 'push')}
-              onClick={() => void runNetwork('push')}
-            >
-              Push
-            </Button>
-          </span>
-        </Tooltip>
-
-        <div className="top-nav__divider" />
-
-        <Tooltip title="设置">
-          <Button type="text" size="small" icon={<SettingOutlined />} onClick={() => setSettingsOpen(true)} />
-        </Tooltip>
-
-        <Modal
-          open={settingsOpen}
-          title="设置"
-          footer={null}
-          width={520}
-          onCancel={() => setSettingsOpen(false)}
-          destroyOnHidden
+        <Dropdown
+          menu={{ items: worktreeItems, onClick: handleWorktreeMenu }}
+          trigger={['click']}
+          placement="bottomLeft"
+          disabled={!currentProjectPath}
         >
-          <Descriptions column={1} size="small" bordered>
-            <Descriptions.Item label="应用版本">0.3.0 (Phase 3)</Descriptions.Item>
-            <Descriptions.Item label="UI 主题">Serene · 鼠尾草绿</Descriptions.Item>
-            <Descriptions.Item label="技术栈">Tauri 2 / Rust / React 18 / Antd 5 / Zustand</Descriptions.Item>
-            <Descriptions.Item label="Git 通信">
-              读：git2（log / status / branches）；写：系统 Git CLI
-            </Descriptions.Item>
-          </Descriptions>
-          <p style={{ marginTop: 12, marginBottom: 0, color: '#8B9599', fontSize: 12 }}>
-            设置项将在后续阶段接入（主题切换、默认对比基线、Git 可执行文件路径等）。
-          </p>
-        </Modal>
-      </header>
+          <Button type="text" className="top-nav__context" disabled={!currentProjectPath}>
+            <BranchesOutlined />
+            <span className="top-nav__context-name">
+              {currentWorktree
+                ? worktreeLabel(currentWorktree, t('nav.mainWorktree'))
+                : t('nav.workspace')}
+            </span>
+            <DownOutlined className="top-nav__caret" />
+          </Button>
+        </Dropdown>
+      </div>
 
-      <CreateWorktreeModal open={createOpen} onClose={() => setCreateOpen(false)} />
+      <div className="top-nav__right">
+        <Tooltip title={t('nav.fetch')}>
+          <Button
+            type="text"
+            icon={<ReloadOutlined />}
+            loading={netBusy === 'fetch'}
+            disabled={!currentWorktreePath}
+            onClick={() => void runNetwork('fetch')}
+          >
+            {t('nav.fetch')}
+          </Button>
+        </Tooltip>
+        <Tooltip title={t('nav.pull')}>
+          <Button
+            type="text"
+            icon={<CloudDownloadOutlined />}
+            loading={netBusy === 'pull'}
+            disabled={!currentWorktreePath}
+            onClick={() => void runNetwork('pull')}
+          >
+            {t('nav.pull')}
+          </Button>
+        </Tooltip>
+        <Tooltip title={t('nav.push')}>
+          <Button
+            type="text"
+            icon={<CloudUploadOutlined />}
+            loading={netBusy === 'push'}
+            disabled={!currentWorktreePath}
+            onClick={() => void runNetwork('push')}
+          >
+            {t('nav.push')}
+          </Button>
+        </Tooltip>
+        <Button
+          type="text"
+          icon={<SettingOutlined />}
+          onClick={() => setSettingsOpen(true)}
+        />
+      </div>
+
+      <NewProjectModal open={newProjectOpen} onClose={() => setNewProjectOpen(false)} />
+      <CloneProjectModal open={cloneOpen} onClose={() => setCloneOpen(false)} />
+      <RemoveProjectModal project={removeTarget} onClose={() => setRemoveTarget(null)} />
+      <CreateWorktreeModal open={createWorktreeOpen} onClose={() => setCreateWorktreeOpen(false)} />
       <WorktreeManagerModal open={managerOpen} onClose={() => setManagerOpen(false)} />
-    </>
+      <DetachedSyncModal mode={detachedMode} onClose={() => setDetachedMode(null)} />
+
+      <Modal
+        open={settingsOpen}
+        title={t('settings.title')}
+        footer={null}
+        onCancel={() => setSettingsOpen(false)}
+        width={480}
+        destroyOnHidden
+      >
+        <Space direction="vertical" size={16} style={{ width: '100%' }}>
+          <div>
+            <Typography.Text type="secondary">{t('settings.language')}</Typography.Text>
+            <div style={{ marginTop: 8 }}>
+              <Radio.Group
+                value={locale}
+                onChange={(event) => setLocale(event.target.value as Locale)}
+                optionType="button"
+                buttonStyle="solid"
+                options={[
+                  { value: 'zh', label: '中文' },
+                  { value: 'en', label: 'English' },
+                ]}
+              />
+            </div>
+          </div>
+          <div>
+            <Typography.Text type="secondary">{t('settings.about')}</Typography.Text>
+            <Typography.Paragraph style={{ marginTop: 6, marginBottom: 0 }}>
+              {t('settings.aboutBody')}
+            </Typography.Paragraph>
+          </div>
+          <div>
+            <Typography.Text type="secondary">{t('settings.phase')}</Typography.Text>
+            <Typography.Paragraph style={{ marginTop: 6, marginBottom: 0 }}>
+              {t('settings.phaseBody')}
+            </Typography.Paragraph>
+          </div>
+        </Space>
+      </Modal>
+    </header>
   );
 }

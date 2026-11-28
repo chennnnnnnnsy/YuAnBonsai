@@ -1,192 +1,219 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Button, Tooltip, Typography } from 'antd';
+import type { ReactNode } from 'react';
 import {
   BranchesOutlined,
-  CaretDownOutlined,
-  CaretRightOutlined,
   CloudOutlined,
-  FileTextOutlined,
+  DownOutlined,
   InboxOutlined,
+  PlusOutlined,
+  RightOutlined,
   StarFilled,
   TagOutlined,
 } from '@ant-design/icons';
 import { useRepoStore } from '@/stores/useRepoStore';
-import { isSameSelection, useNavStore, type NavSelection } from '@/stores/useNavStore';
+import { useViewStore } from '@/stores/useViewStore';
+import { useNavStore, isSameSelection, type NavSelection } from '@/stores/useNavStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
+import { useT } from '@/i18n';
+import { shortHash } from '@/lib/path';
+import { NewBranchModal, NewTagModal } from '@/components/branch/BranchModals';
 
-function SidebarSection({
-  icon,
-  title,
-  count,
-  defaultOpen = true,
-  children,
-}: {
+interface SectionProps {
   icon: ReactNode;
   title: string;
-  count?: number;
-  defaultOpen?: boolean;
+  action?: ReactNode;
   children: ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
+}
 
+function Section({ icon, title, action, children }: SectionProps) {
+  const [open, setOpen] = useState(true);
   return (
-    <div className="sidebar__section">
-      <div
-        className="sidebar__section-header"
-        role="button"
-        tabIndex={0}
-        onClick={() => setOpen((value) => !value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            setOpen((value) => !value);
-          }
-        }}
-      >
-        {open ? <CaretDownOutlined style={{ fontSize: 9 }} /> : <CaretRightOutlined style={{ fontSize: 9 }} />}
-        <span className="sidebar__item-icon">{icon}</span>
-        <span className="sidebar__section-title">{title}</span>
-        {typeof count === 'number' && <span className="sidebar__count">{count}</span>}
+    <section className="sidebar-section">
+      <div className="sidebar-section__header">
+        <button
+          type="button"
+          className="sidebar-section__toggle"
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span className="sidebar-section__caret">
+            {open ? <DownOutlined /> : <RightOutlined />}
+          </span>
+          <span className="sidebar-section__icon">{icon}</span>
+          <span className="sidebar-section__title">{title}</span>
+        </button>
+        {action && <span className="sidebar-section__action">{action}</span>}
       </div>
-      {open && <div className="sidebar__section-body">{children}</div>}
-    </div>
+      {open && <div className="sidebar-list">{children}</div>}
+    </section>
   );
 }
 
-function SidebarItem({
-  icon,
-  label,
-  meta,
-  active,
-  title,
-  onClick,
-}: {
+interface ItemProps {
   icon: ReactNode;
   label: string;
-  meta?: ReactNode;
-  active: boolean;
+  meta?: string;
   title?: string;
-  onClick: () => void;
-}) {
+  selected: boolean;
+  onSelect(): void;
+}
+
+function Item({ icon, label, meta, title, selected, onSelect }: ItemProps) {
   return (
-    <div
-      className={`sidebar__item${active ? ' is-active' : ''}`}
-      role="button"
-      tabIndex={0}
+    <button
+      type="button"
+      className={`sidebar-item${selected ? ' sidebar-item--selected' : ''}`}
+      onClick={onSelect}
       title={title ?? label}
-      onClick={onClick}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onClick();
-        }
-      }}
     >
-      <span className="sidebar__item-icon">{icon}</span>
-      <span className="sidebar__item-label">{label}</span>
-      {meta && <span className="sidebar__item-meta">{meta}</span>}
-    </div>
+      <span className="sidebar-item__icon">{icon}</span>
+      <span className="sidebar-item__label">{label}</span>
+      {meta && <span className="sidebar-item__meta">{meta}</span>}
+    </button>
   );
 }
 
 export function Sidebar() {
-  const repo = useRepoStore((state) => state.repo);
+  const t = useT();
   const branches = useRepoStore((state) => state.branches);
   const currentBranch = useRepoStore((state) => state.currentBranch);
+  const currentWorktreePath = useRepoStore((state) => state.currentWorktreePath);
+  const selectBranch = useRepoStore((state) => state.selectBranch);
   const selection = useNavStore((state) => state.selection);
   const select = useNavStore((state) => state.select);
-
-  const worktreePath = useRepoStore((state) => state.currentWorktreePath);
-  const files = useWorkspaceStore((state) => state.files);
   const stashes = useWorkspaceStore((state) => state.stashes);
   const loadWorkspace = useWorkspaceStore((state) => state.load);
 
+  const [branchModalOpen, setBranchModalOpen] = useState(false);
+  const [tagModalOpen, setTagModalOpen] = useState(false);
+
   useEffect(() => {
-    void loadWorkspace();
-  }, [worktreePath, loadWorkspace]);
+    if (currentWorktreePath) void loadWorkspace();
+  }, [currentWorktreePath, loadWorkspace]);
 
-  const isActive = (candidate: NavSelection) => isSameSelection(selection, candidate);
+  const startPoint = useMemo(() => {
+    if (selection?.type === 'LOCAL_BRANCH') return selection.name;
+    if (selection?.type === 'TAG') return selection.name;
+    return currentBranch ?? undefined;
+  }, [selection, currentBranch]);
 
-  if (!repo) {
+  const isSelected = (candidate: NavSelection) => isSameSelection(selection, candidate);
+
+  const handleLocalBranch = async (name: string) => {
+    if (name !== currentBranch) await selectBranch(name);
+    select({ type: 'LOCAL_BRANCH', name });
+    useViewStore.getState().setMainView('FILE_LIST');
+  };
+
+  if (!currentWorktreePath) {
     return (
       <aside className="sidebar">
-        <div className="sidebar__empty">
-          尚未打开仓库。
-          <br />
-          通过顶部「打开仓库」选择一个本地 Git 仓库开始。
-        </div>
+        <Typography.Paragraph type="secondary" className="sidebar__empty">
+          {t('app.welcomeHint')}
+        </Typography.Paragraph>
       </aside>
     );
   }
 
   return (
     <aside className="sidebar">
-      <SidebarSection icon={<FileTextOutlined />} title="工作区状态">
-        <SidebarItem
-          icon={<FileTextOutlined />}
-          label="未提交的更改"
-          meta={files.length === 0 ? '干净' : `${files.length} 项`}
-          active={isActive({ type: 'WORKSPACE' })}
-          onClick={() => select({ type: 'WORKSPACE' })}
-        />
-      </SidebarSection>
-
-      <SidebarSection icon={<BranchesOutlined />} title="本地分支" count={branches.local.length}>
-        {branches.local.length === 0 && <div className="sidebar__empty">暂无本地分支</div>}
-        {branches.local.map((branch) => {
-          const isCurrent = branch.name === currentBranch;
-          return (
-            <SidebarItem
-              key={branch.fullName}
-              icon={isCurrent ? <StarFilled style={{ color: '#C29A5A' }} /> : <BranchesOutlined />}
-              label={branch.name}
-              meta={isCurrent ? '当前' : branch.target}
-              active={isActive({ type: 'LOCAL_BRANCH', name: branch.name })}
-              onClick={() => select({ type: 'LOCAL_BRANCH', name: branch.name })}
+      <Section
+        icon={<BranchesOutlined />}
+        title={t('sidebar.localBranches')}
+        action={
+          <Tooltip title={t('sidebar.newBranch')}>
+            <Button
+              type="text"
+              size="small"
+              icon={<PlusOutlined />}
+              onClick={() => setBranchModalOpen(true)}
             />
-          );
-        })}
-      </SidebarSection>
+          </Tooltip>
+        }
+      >
+        {branches.local.length === 0 && (
+          <span className="sidebar-empty">{t('sidebar.emptyLocal')}</span>
+        )}
+        {branches.local.map((branch) => (
+          <Item
+            key={branch.fullName}
+            icon={branch.isHead ? <StarFilled className="sidebar-item__star" /> : <BranchesOutlined />}
+            label={branch.name}
+            meta={branch.isHead ? t('sidebar.head') : shortHash(branch.target)}
+            selected={isSelected({ type: 'LOCAL_BRANCH', name: branch.name })}
+            onSelect={() => void handleLocalBranch(branch.name)}
+          />
+        ))}
+      </Section>
 
-      <SidebarSection icon={<CloudOutlined />} title="远程分支" count={branches.remote.length}>
-        {branches.remote.length === 0 && <div className="sidebar__empty">暂无远程分支</div>}
+      <Section icon={<CloudOutlined />} title={t('sidebar.remoteBranches')}>
+        {branches.remote.length === 0 && (
+          <span className="sidebar-empty">{t('sidebar.emptyRemote')}</span>
+        )}
         {branches.remote.map((branch) => (
-          <SidebarItem
+          <Item
             key={branch.fullName}
             icon={<CloudOutlined />}
             label={branch.name}
-            meta={branch.target}
-            active={isActive({ type: 'REMOTE_BRANCH', name: branch.name })}
-            onClick={() => select({ type: 'REMOTE_BRANCH', name: branch.name })}
+            meta={shortHash(branch.target)}
+            selected={isSelected({ type: 'REMOTE_BRANCH', name: branch.name })}
+            onSelect={() => select({ type: 'REMOTE_BRANCH', name: branch.name })}
           />
         ))}
-      </SidebarSection>
+      </Section>
 
-      <SidebarSection icon={<TagOutlined />} title="标签" count={branches.tags.length} defaultOpen={false}>
-        {branches.tags.length === 0 && <div className="sidebar__empty">暂无标签</div>}
+      <Section
+        icon={<TagOutlined />}
+        title={t('sidebar.tags')}
+        action={
+          <Tooltip title={t('sidebar.newTag')}>
+            <Button
+              type="text"
+              size="small"
+              icon={<PlusOutlined />}
+              onClick={() => setTagModalOpen(true)}
+            />
+          </Tooltip>
+        }
+      >
+        {branches.tags.length === 0 && (
+          <span className="sidebar-empty">{t('sidebar.emptyTags')}</span>
+        )}
         {branches.tags.map((tag) => (
-          <SidebarItem
+          <Item
             key={tag}
             icon={<TagOutlined />}
             label={tag}
-            active={isActive({ type: 'TAG', name: tag })}
-            onClick={() => select({ type: 'TAG', name: tag })}
+            selected={isSelected({ type: 'TAG', name: tag })}
+            onSelect={() => select({ type: 'TAG', name: tag })}
           />
         ))}
-      </SidebarSection>
+      </Section>
 
-      <SidebarSection icon={<InboxOutlined />} title="贮藏" count={stashes.length} defaultOpen={false}>
-        {stashes.length === 0 && <div className="sidebar__empty">暂无贮藏</div>}
+      <Section icon={<InboxOutlined />} title={t('sidebar.stashes')}>
+        {stashes.length === 0 && <span className="sidebar-empty">{t('sidebar.emptyStashes')}</span>}
         {stashes.map((stash) => (
-          <SidebarItem
-            key={stash.index}
+          <Item
+            key={`${stash.index}-${stash.hash}`}
             icon={<InboxOutlined />}
             label={stash.message}
-            meta={`stash@{${stash.index}}`}
-            active={isActive({ type: 'STASH', index: stash.index })}
-            onClick={() => select({ type: 'STASH', index: stash.index })}
+            meta={`#${stash.index}`}
+            selected={isSelected({ type: 'STASH', index: stash.index })}
+            onSelect={() => select({ type: 'STASH', index: stash.index })}
           />
         ))}
-      </SidebarSection>
+      </Section>
+
+      <NewBranchModal
+        open={branchModalOpen}
+        startPoint={startPoint}
+        onClose={() => setBranchModalOpen(false)}
+      />
+      <NewTagModal
+        open={tagModalOpen}
+        target={startPoint}
+        onClose={() => setTagModalOpen(false)}
+      />
     </aside>
   );
 }

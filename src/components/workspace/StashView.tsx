@@ -8,12 +8,14 @@ import { useRepoStore } from '@/stores/useRepoStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import type { CommitFile, FileDiff } from '@/api/types';
 import { DiffView } from './DiffView';
+import { useT } from '@/i18n';
 
 /**
  * 左栏选中某个贮藏时的视图：文件清单 + Diff + 恢复/弹出/删除。
  */
 export function StashView({ index }: { index: number }) {
   const { message } = App.useApp();
+  const t = useT();
   const worktreePath = useRepoStore((state) => state.currentWorktreePath);
   const stashes = useWorkspaceStore((state) => state.stashes);
 
@@ -87,10 +89,10 @@ export function StashView({ index }: { index: number }) {
         {loading ? (
           <div className="workspace-view__status">
             <Spin size="small" />
-            <span>正在读取贮藏内容…</span>
+            <span>{t('stash.loading')}</span>
           </div>
         ) : files.length === 0 ? (
-          <div className="file-group__empty">该贮藏没有文件改动</div>
+          <div className="file-group__empty">{t('stash.empty')}</div>
         ) : (
           files.map((file) => {
             const meta = fileStatusMeta(file.status);

@@ -1,5 +1,6 @@
 import { Spin } from 'antd';
 import type { FileDiff } from '@/api/types';
+import { useT } from '@/i18n';
 
 /**
  * Diff 渲染器：结构化 hunk + 行号 + 增删着色。
@@ -10,23 +11,24 @@ import type { FileDiff } from '@/api/types';
 export function DiffView({
   diff,
   loading,
-  emptyText = '选中文件查看 Diff',
+  emptyText,
 }: {
   diff: FileDiff | null;
   loading?: boolean;
   emptyText?: string;
 }) {
+  const t = useT();
   if (loading) {
     return (
       <div className="diff-view diff-view--status">
         <Spin size="small" />
-        <span>正在读取 Diff…</span>
+        <span>{t('diff.loading')}</span>
       </div>
     );
   }
 
   if (!diff) {
-    return <div className="diff-view diff-view--status">{emptyText}</div>;
+    return <div className="diff-view diff-view--status">{emptyText ?? t('graph.pickFile')}</div>;
   }
 
   return (
@@ -41,9 +43,9 @@ export function DiffView({
       </header>
 
       {diff.isBinary ? (
-        <div className="diff-view__note">二进制文件，不展示内容</div>
+        <div className="diff-view__note">{t('workspace.binary')}</div>
       ) : diff.hunks.length === 0 ? (
-        <div className="diff-view__note">没有文本差异（可能是空文件或仅权限变化）</div>
+        <div className="diff-view__note">{t('diff.noText')}</div>
       ) : (
         <div className="diff-view__body">
           {diff.hunks.map((hunk, hunkIndex) => (
@@ -65,7 +67,7 @@ export function DiffView({
             </div>
           ))}
           {diff.truncated && (
-            <div className="diff-view__note">Diff 过大，已截断到前 4000 行</div>
+            <div className="diff-view__note">{t('diff.truncatedLines', { lines: 4000 })}</div>
           )}
         </div>
       )}

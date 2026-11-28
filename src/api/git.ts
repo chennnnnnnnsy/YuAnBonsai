@@ -5,6 +5,7 @@ import type {
   CommitFile,
   CommitNode,
   CreateWorktreeInput,
+  ProjectEntry,
   FileDiff,
   FileStatus,
   OperationState,
@@ -113,6 +114,68 @@ export const workspaceApi = {
   pull: (worktreePath: string): Promise<void> => invoke<void>('pull', { worktreePath }),
 
   push: (worktreePath: string): Promise<void> => invoke<void>('push', { worktreePath }),
+
+  // Phase 6：批量与丢弃
+  unstageAll: (worktreePath: string): Promise<void> =>
+    invoke<void>('unstage_all', { worktreePath }),
+
+  discardFile: (worktreePath: string, filePath: string, untracked: boolean): Promise<void> =>
+    invoke<void>('discard_file', { worktreePath, filePath, untracked }),
+
+  discardAll: (worktreePath: string, includeUntracked: boolean): Promise<void> =>
+    invoke<void>('discard_all', { worktreePath, includeUntracked }),
+
+  pullRemoteBranch: (worktreePath: string, remote: string, branch: string): Promise<void> =>
+    invoke<void>('pull_remote_branch', { worktreePath, remote, branch }),
+
+  pushNewBranch: (worktreePath: string, branch: string, remote: string): Promise<void> =>
+    invoke<void>('push_new_branch', { worktreePath, branch, remote }),
+};
+
+/**
+ * Phase 6：项目列表（持久化在应用配置目录）与分支 / 标签写操作。
+ */
+export const projectApi = {
+  loadProjects: (): Promise<ProjectEntry[]> => invoke<ProjectEntry[]>('load_projects'),
+
+  touchProject: (path: string): Promise<ProjectEntry[]> =>
+    invoke<ProjectEntry[]>('touch_project', { path }),
+
+  removeProject: (path: string, deleteDisk: boolean): Promise<ProjectEntry[]> =>
+    invoke<ProjectEntry[]>('remove_project', { path, deleteDisk }),
+
+  initProject: (path: string): Promise<ProjectEntry> =>
+    invoke<ProjectEntry>('init_project', { path }),
+
+  cloneProject: (url: string, target: string): Promise<ProjectEntry> =>
+    invoke<ProjectEntry>('clone_project', { url, target }),
+};
+
+export const branchApi = {
+  createBranch: (worktreePath: string, name: string, startPoint?: string): Promise<void> =>
+    invoke<void>('create_branch', { worktreePath, name, startPoint: startPoint ?? null }),
+
+  deleteBranch: (worktreePath: string, name: string, force: boolean): Promise<void> =>
+    invoke<void>('delete_branch', { worktreePath, name, force }),
+
+  renameBranch: (worktreePath: string, oldName: string, newName: string): Promise<void> =>
+    invoke<void>('rename_branch', { worktreePath, oldName, newName }),
+
+  createTag: (
+    worktreePath: string,
+    name: string,
+    message?: string,
+    target?: string,
+  ): Promise<void> =>
+    invoke<void>('create_tag', {
+      worktreePath,
+      name,
+      message: message ?? null,
+      target: target ?? null,
+    }),
+
+  checkoutRemote: (worktreePath: string, remoteRef: string, localName: string): Promise<RepoInfo> =>
+    invoke<RepoInfo>('checkout_remote', { worktreePath, remoteRef, localName }),
 };
 
 /**

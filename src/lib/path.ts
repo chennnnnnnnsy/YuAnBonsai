@@ -15,3 +15,9 @@ export function tildify(path: string, homeDir: string | null): string {
   }
   return path;
 }
+
+/** 取短哈希（默认 7 位），空值返回空串。 */
+export function shortHash(hash: string | null | undefined, length = 7): string {
+  if (!hash) return '';
+  return hash.slice(0, length);
+}

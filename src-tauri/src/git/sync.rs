@@ -419,8 +419,8 @@ mod tests {
         assert!(outcome.state.can_skip);
 
         let file = merge::conflict_file(&path_of(&repo), "a.txt").unwrap();
-        assert!(file.ours_label.contains("上游"));
-        assert!(file.theirs_label.contains("待重放"));
+        assert_eq!(file.ours_label, "upstream");
+        assert_eq!(file.theirs_label, "replay");
     }
 
     #[test]

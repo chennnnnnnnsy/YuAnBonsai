@@ -6,6 +6,7 @@ import { fileStatusMeta } from '@/lib/fileStatus';
 import { formatDateTime, formatRelativeTime } from '@/lib/time';
 import type { CommitFile, CommitNode, FileDiff } from '@/api/types';
 import { DiffView } from '@/components/workspace/DiffView';
+import { useT } from '@/i18n';
 
 /**
  * 提交详情：元信息 + 该提交改动的文件清单 + 选中文件的 Diff。
@@ -20,6 +21,7 @@ export function CommitDetail({
   worktreePath: string | null;
   onClose(): void;
 }) {
+  const t = useT();
   const [files, setFiles] = useState<CommitFile[]>([]);
   const [selected, setSelected] = useState<CommitFile | null>(null);
   const [diff, setDiff] = useState<FileDiff | null>(null);
@@ -88,7 +90,7 @@ export function CommitDetail({
           type="text"
           size="small"
           icon={<CloseOutlined />}
-          aria-label="关闭提交详情"
+          aria-label={t('graph.closeDetail')}
           onClick={onClose}
         />
       </header>
@@ -107,7 +109,7 @@ export function CommitDetail({
       <div className="commit-detail__body">
         <div className="commit-detail__files">
           <div className="file-group__header">
-            <span className="file-group__title">文件变更</span>
+            <span className="file-group__title">{t('graph.changedFiles')}</span>
             <span className="file-group__count">{files.length}</span>
           </div>
           {loading ? (
@@ -115,7 +117,7 @@ export function CommitDetail({
               <Spin size="small" />
             </div>
           ) : files.length === 0 ? (
-            <div className="file-group__empty">该提交没有文件改动（可能是空提交或合并提交）</div>
+            <div className="file-group__empty">{t('graph.emptyCommit')}</div>
           ) : (
             files.map((file) => {
               const meta = fileStatusMeta(file.status);
@@ -153,7 +155,7 @@ export function CommitDetail({
           {error ? (
             <div className="diff-view diff-view--status">{error}</div>
           ) : (
-            <DiffView diff={diff} loading={diffLoading} emptyText="选中文件查看该提交的 Diff" />
+            <DiffView diff={diff} loading={diffLoading} emptyText={t('graph.pickFile')} />
           )}
         </div>
       </div>

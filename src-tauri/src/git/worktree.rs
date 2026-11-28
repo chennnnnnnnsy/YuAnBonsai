@@ -435,6 +435,20 @@ pub fn checkout(worktree_path: &str, branch: &str) -> AppResult<RepoInfo> {
     let worktrees = list(worktree_path)?;
     ensure_branch_free(&worktrees, branch, Some(worktree_path))?;
 
+    // 除主工作区外，已绑定分支的工作区不允许切换分支（产品约束，非 Git 限制）。
+    if let Some(entry) = worktrees
+        .iter()
+        .find(|worktree| same_path(&worktree.path, worktree_path))
+    {
+        if !entry.is_main {
+            return Err(AppError::new(
+                "WORKTREE_CANNOT_SWITCH",
+                "non-main worktrees cannot switch branches",
+            )
+            .with_detail(worktree_path));
+        }
+    }
+
     let current = worktrees
         .iter()
         .find(|worktree| same_path(&worktree.path, worktree_path))
@@ -727,13 +741,17 @@ mod tests {
         )
         .unwrap();
 
-        // main 已被主工作区检出，切过去必须被拦下。
+        // 非主工作区不允许切换分支（产品约束）。
+        let error = checkout(&target, "feature/docs").unwrap_err();
+        assert_eq!(error.code, "WORKTREE_CANNOT_SWITCH");
+
+        // 主工作区里：main 已被自己占用，切过去直接返回当前状态。
+        let info = checkout(&fixture.repo(), "main").expect("主工作区切到 main 应成功");
+        assert_eq!(info.current_branch.as_deref(), Some("main"));
+
+        // main 被主工作区占用后，其它工作区连独占检查都过不了。
         let error = checkout(&target, "main").unwrap_err();
         assert_eq!(error.code, "WORKTREE_BRANCH_IN_USE");
-
-        let info = checkout(&target, "feature/docs").expect("feature/docs 未被占用，应切换成功");
-        assert_eq!(info.current_branch.as_deref(), Some("feature/docs"));
-        assert!(!info.is_detached);
     }
 
     #[test]
@@ -759,6 +777,11 @@ mod tests {
         // 在 worktree 里制造未提交改动，切到 feature/docs 时会被覆盖。
         fs::write(Path::new(&target).join("README.md"), "# local wip\n").unwrap();
         let error = checkout(&target, "feature/docs").unwrap_err();
+        assert_eq!(error.code, "WORKTREE_CANNOT_SWITCH");
+
+        // 主工作区里同样的改动会触发 Git 的覆盖检查。
+        fs::write(fixture.repo.join("README.md"), "# main wip\n").unwrap();
+        let error = checkout(&fixture.repo(), "feature/docs").unwrap_err();
         assert_eq!(error.code, "CHECKOUT_CONFLICT");
     }
 }

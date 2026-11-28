@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod branch_ops;
 pub mod cli;
 pub mod graph;
 pub mod merge;

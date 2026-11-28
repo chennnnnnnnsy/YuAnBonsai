@@ -4,6 +4,7 @@ import { CheckOutlined, ReloadOutlined } from '@ant-design/icons';
 import { operationApi } from '@/api/git';
 import { formatErrorDetail, normalizeError } from '@/api/errors';
 import { useRepoStore } from '@/stores/useRepoStore';
+import { useT } from '@/i18n';
 import type { ConflictChunk, ConflictFile } from '@/api/types';
 
 /**
@@ -14,7 +15,7 @@ import type { ConflictChunk, ConflictFile } from '@/api/types';
  * 这里只做两件事：让用户给每个 conflict chunk 选一边，然后把结果拼起来写回。
  *
  * 注意标签：rebase 时 ours 是上游、theirs 是待重放的提交，与 merge 正好相反，
- * 所以界面文案一律来自 `file.oursLabel` / `file.theirsLabel`。
+ * 所以界面文案一律来自 `sideLabel(file.oursLabel, t)` / `sideLabel(file.theirsLabel, t)`。
  */
 type Choice = 'ours' | 'theirs' | 'both' | null;
 
@@ -53,12 +54,30 @@ function rowsOf(chunk: ConflictChunk, choice: Choice) {
   }));
 }
 
-function shortLabel(label: string): string {
-  return label.replace(/（.*?）/g, '') || label;
+const SIDE_KEY: Record<string, string> = {
+  current: 'merge.role.current',
+  incoming: 'merge.role.incoming',
+  upstream: 'merge.role.upstream',
+  replay: 'merge.role.replay',
+};
+
+/** 后端只给角色键（current / incoming / upstream / replay），语言由前端决定。 */
+function sideLabel(role: string, t: (key: string) => string): string {
+  return t(SIDE_KEY[role] ?? role);
 }
 
-export function MergeEditor({ path, onResolved }: { path: string; onResolved(): void }) {
+export function MergeEditor({
+  path,
+  onResolved,
+  hideTitle = false,
+}: {
+  path: string;
+  onResolved(): void;
+  /** 弹窗里标题已经显示路径，隐藏内嵌标题避免重复。 */
+  hideTitle?: boolean;
+}) {
   const { message } = App.useApp();
+  const t = useT();
   const worktreePath = useRepoStore((state) => state.currentWorktreePath);
 
   const [file, setFile] = useState<ConflictFile | null>(null);
@@ -117,7 +136,7 @@ export function MergeEditor({ path, onResolved }: { path: string; onResolved(): 
     setSaving(true);
     try {
       await operationApi.saveConflictResolution(worktreePath, file.path, content);
-      message.success(`已解决 ${file.path}`);
+      message.success(t('merge.resolved', { path: file.path }));
       onResolved();
     } catch (failure) {
       message.error(formatErrorDetail(normalizeError(failure)));
@@ -132,7 +151,7 @@ export function MergeEditor({ path, onResolved }: { path: string; onResolved(): 
     setSaving(true);
     try {
       await operationApi.resolveSide(worktreePath, file.path, side);
-      message.success(`已采用${side === 'ours' ? file.oursLabel : file.theirsLabel}`);
+      message.success(t('merge.applied', { label: side === 'ours' ? sideLabel(file.oursLabel, t) : sideLabel(file.theirsLabel, t) }));
       onResolved();
     } catch (failure) {
       message.error(formatErrorDetail(normalizeError(failure)));
@@ -145,7 +164,7 @@ export function MergeEditor({ path, onResolved }: { path: string; onResolved(): 
     return (
       <div className="merge-editor merge-editor--status">
         <Spin size="small" />
-        <span>正在读取冲突内容…</span>
+        <span>{t('merge.reading')}</span>
       </div>
     );
   }
@@ -153,9 +172,9 @@ export function MergeEditor({ path, onResolved }: { path: string; onResolved(): 
   if (error) {
     return (
       <div className="merge-editor merge-editor--status">
-        <Alert type="error" showIcon message="读取冲突文件失败" description={error} />
+        <Alert type="error" showIcon message={t('merge.loadFailed')} description={error} />
         <Button size="small" icon={<ReloadOutlined />} onClick={() => void load()}>
-          重试
+          {t('merge.retry')}
         </Button>
       </div>
     );
@@ -164,7 +183,7 @@ export function MergeEditor({ path, onResolved }: { path: string; onResolved(): 
   if (!file) {
     return (
       <div className="merge-editor merge-editor--status">
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="选择一个冲突文件开始合并" />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('merge.pickFile')} />
       </div>
     );
   }
@@ -175,15 +194,15 @@ export function MergeEditor({ path, onResolved }: { path: string; onResolved(): 
         <Alert
           type="warning"
           showIcon
-          message={file.isBinary ? '二进制文件无法做行级合并' : '文件行数过多，已停用行级合并'}
-          description="请整文件采用某一侧，或直接用外部编辑器处理后再标记为已解决。"
+          message={file.isBinary ? t('merge.binaryNoMerge') : t('merge.tooLongNoMerge')}
+          description={t('merge.wholeSideHint')}
         />
         <div className="merge-editor__binary-actions">
           <Button onClick={() => void takeWholeSide('ours')} loading={saving}>
-            采用{file.oursLabel}
+            {t('merge.takeSide', { label: sideLabel(file.oursLabel, t) })}
           </Button>
           <Button onClick={() => void takeWholeSide('theirs')} loading={saving}>
-            采用{file.theirsLabel}
+            {t('merge.takeSide', { label: sideLabel(file.theirsLabel, t) })}
           </Button>
         </div>
       </div>
@@ -193,21 +212,23 @@ export function MergeEditor({ path, onResolved }: { path: string; onResolved(): 
   return (
     <div className="merge-editor">
       <header className="merge-editor__header">
-        <div className="merge-editor__title" title={file.path}>
-          {file.path}
-        </div>
+        {!hideTitle && (
+          <div className="merge-editor__title" title={file.path}>
+            {file.path}
+          </div>
+        )}
         <div className="merge-editor__actions">
-          <Tooltip title={`把所有冲突块都替换为 ${file.oursLabel} 的行`}>
+          <Tooltip title={t('merge.useAllHint', { label: sideLabel(file.oursLabel, t) })}>
             <Button size="small" onClick={() => pickAll('ours')}>
-              全部用{shortLabel(file.oursLabel)}
+              {t('merge.useAll', { label: sideLabel(file.oursLabel, t) })}
             </Button>
           </Tooltip>
-          <Tooltip title={`把所有冲突块都替换为 ${file.theirsLabel} 的行`}>
+          <Tooltip title={t('merge.useAllHint', { label: sideLabel(file.theirsLabel, t) })}>
             <Button size="small" onClick={() => pickAll('theirs')}>
-              全部用{shortLabel(file.theirsLabel)}
+              {t('merge.useAll', { label: sideLabel(file.theirsLabel, t) })}
             </Button>
           </Tooltip>
-          <Tooltip title={unresolved > 0 ? `还有 ${unresolved} 个冲突块未选择` : undefined}>
+          <Tooltip title={unresolved > 0 ? t('merge.unresolvedChunks', { count: unresolved }) : undefined}>
             <span>
               <Button
                 type="primary"
@@ -217,7 +238,7 @@ export function MergeEditor({ path, onResolved }: { path: string; onResolved(): 
                 disabled={unresolved > 0}
                 onClick={() => void save()}
               >
-                保存并标记已解决
+                {t('merge.saveResolved')}
               </Button>
             </span>
           </Tooltip>
@@ -225,9 +246,9 @@ export function MergeEditor({ path, onResolved }: { path: string; onResolved(): 
       </header>
 
       <div className="merge-editor__legend">
-        <span className="merge-legend merge-legend--ours">{file.oursLabel}</span>
-        <span className="merge-legend merge-legend--result">合并结果</span>
-        <span className="merge-legend merge-legend--theirs">{file.theirsLabel}</span>
+        <span className="merge-legend merge-legend--ours">{sideLabel(file.oursLabel, t)}</span>
+        <span className="merge-legend merge-legend--result">{t('merge.result')}</span>
+        <span className="merge-legend merge-legend--theirs">{sideLabel(file.theirsLabel, t)}</span>
       </div>
 
       <div className="merge-editor__body">
@@ -243,11 +264,11 @@ export function MergeEditor({ path, onResolved }: { path: string; onResolved(): 
 
       <footer className="merge-editor__footer">
         <span>
-          共 {file.chunks.length} 块
-          {unresolved > 0 ? ` · ${unresolved} 块待选择` : ' · 全部已选择'}
+          {t('merge.chunksTotal', { total: file.chunks.length })}
+          {unresolved > 0 ? t('merge.chunksPending', { count: unresolved }) : t('merge.chunksDone')}
         </span>
         <span className="merge-editor__footer-hint">
-          保存后文件会写回工作区并 `git add`，回到顶部点「继续」完成合并
+          {t('merge.footerHint')}
         </span>
       </footer>
     </div>
@@ -263,6 +284,7 @@ function ChunkBlock({
   choice: Choice;
   onChoose(choice: Choice): void;
 }) {
+  const t = useT();
   const rows = rowsOf(chunk, choice);
   const unresolved = chunk.kind === 'conflict' && choice === null;
   const needsChoice = chunk.kind === 'conflict';
@@ -273,27 +295,27 @@ function ChunkBlock({
     >
       {needsChoice && (
         <div className="merge-chunk__toolbar">
-          <span className="merge-chunk__badge">冲突</span>
+          <span className="merge-chunk__badge">{t('merge.conflictBadge')}</span>
           <Button
             size="small"
             type={choice === 'ours' ? 'primary' : 'default'}
             onClick={() => onChoose('ours')}
           >
-            用我方
+            {t('merge.useOurs')}
           </Button>
           <Button
             size="small"
             type={choice === 'theirs' ? 'primary' : 'default'}
             onClick={() => onChoose('theirs')}
           >
-            用对方
+            {t('merge.useTheirs')}
           </Button>
           <Button
             size="small"
             type={choice === 'both' ? 'primary' : 'default'}
             onClick={() => onChoose('both')}
           >
-            两者都要
+            {t('merge.useBoth')}
           </Button>
         </div>
       )}
@@ -309,7 +331,7 @@ function ChunkBlock({
               <span className="merge-cell__num" />
               <span className="merge-cell__text">
                 {unresolved && index === 0 ? (
-                  <span className="merge-cell__pending">未解决 · 选择左侧或右侧的行</span>
+                  <span className="merge-cell__pending">{t('merge.pendingRow')}</span>
                 ) : (
                   row.result
                 )}

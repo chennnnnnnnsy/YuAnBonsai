@@ -24,6 +24,9 @@ interface WorkspaceState {
   stage(file: FileStatus): Promise<AppErrorPayload | null>;
   unstage(file: FileStatus): Promise<AppErrorPayload | null>;
   stageAll(): Promise<AppErrorPayload | null>;
+  unstageAll(): Promise<AppErrorPayload | null>;
+  discardAll(): Promise<AppErrorPayload | null>;
+  discardFile(file: FileStatus): Promise<AppErrorPayload | null>;
   commit(message: string): Promise<AppErrorPayload | null>;
   stashSave(message?: string): Promise<AppErrorPayload | null>;
   stashApply(index: number): Promise<AppErrorPayload | null>;
@@ -104,6 +107,42 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     if (!path) return { code: 'INVALID_ARGUMENT', message: '请先打开一个仓库' };
     try {
       await workspaceApi.stageAll(path);
+      await get().refresh();
+      return null;
+    } catch (error) {
+      return normalizeError(error);
+    }
+  },
+
+  unstageAll: async () => {
+    const path = worktreePath();
+    if (!path) return { code: 'INVALID_ARGUMENT', message: '请先打开一个仓库' };
+    try {
+      await workspaceApi.unstageAll(path);
+      await get().refresh();
+      return null;
+    } catch (error) {
+      return normalizeError(error);
+    }
+  },
+
+  discardAll: async () => {
+    const path = worktreePath();
+    if (!path) return { code: 'INVALID_ARGUMENT', message: '请先打开一个仓库' };
+    try {
+      await workspaceApi.discardAll(path, true);
+      await get().refresh();
+      return null;
+    } catch (error) {
+      return normalizeError(error);
+    }
+  },
+
+  discardFile: async (file) => {
+    const path = worktreePath();
+    if (!path) return { code: 'INVALID_ARGUMENT', message: '请先打开一个仓库' };
+    try {
+      await workspaceApi.discardFile(path, file.path, file.status === 'untracked');
       await get().refresh();
       return null;
     } catch (error) {
