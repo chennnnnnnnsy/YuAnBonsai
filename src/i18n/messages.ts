@@ -171,6 +171,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     'diff.truncatedLines': 'Diff 过大，已截断到前 {lines} 行',
 
     'stash.title': '贮藏 · {ref}',
+    'stash.heading': '选中贮藏后可在右侧查看改动',
     'stash.apply': '恢复',
     'stash.pop': '弹出',
     'stash.drop': '删除',
@@ -443,6 +444,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     'diff.truncatedLines': 'Diff too large; truncated to the first {lines} lines',
 
     'stash.title': 'Stash · {ref}',
+    'stash.heading': 'Pick a stash to inspect its changes on the right',
     'stash.apply': 'Apply',
     'stash.pop': 'Pop',
     'stash.drop': 'Drop',

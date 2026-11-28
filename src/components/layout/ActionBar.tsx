@@ -196,7 +196,7 @@ export function ActionBar() {
     }
     return (
       <span className="action-title">
-        <TagOutlined /> {t('stash.title')} · stash@{(stashIndex ?? 0)}
+        <TagOutlined /> {t('stash.title', { ref: `stash@${stashIndex ?? 0}` })}
       </span>
     );
   })();
@@ -215,7 +215,7 @@ export function ActionBar() {
         : t('branch.hintRemote');
     }
     if (selection.type === 'TAG') return t('sidebar.tags');
-    return t('stash.title');
+    return t('stash.heading');
   })();
 
   const otherItems = localBranchName
