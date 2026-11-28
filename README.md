@@ -5,9 +5,23 @@
 
 > 当前进度：**Phase 1–6 已完成**（骨架与 IPC、提交曲线、Worktree 生命周期、工作区与网络操作、合并 / 变基与冲突解决、项目模型重构与 i18n）。
 
-![文件状态](docs/screenshots/phase6-workspace.jpg)
+文件状态（中文）：
 
-![三栏冲突合并](docs/screenshots/phase6-merge-modal.jpg)
+![文件状态（中文）](docs/screenshots/phase6-workspace-zh.jpg)
+
+Files tab（English）：
+
+![Files tab (English)](docs/screenshots/phase6-workspace-en.jpg)
+
+三栏冲突合并（中文）：
+
+![三栏冲突合并（中文）](docs/screenshots/phase6-merge-zh.jpg)
+
+Three-way merge (English)：
+
+![Three-way merge (English)](docs/screenshots/phase6-merge-en.jpg)
+
+提交历史：
 
 ![提交历史](docs/screenshots/phase2-commit-graph.jpg)
 

@@ -3,7 +3,6 @@ import { App, Button, Input, Popconfirm, Space, Spin, Tooltip, Typography } from
 import {
   CheckOutlined,
   ColumnWidthOutlined,
-  ExclamationCircleOutlined,
   FileTextOutlined,
   MergeCellsOutlined,
   PlusOutlined,
@@ -196,55 +195,6 @@ export function WorkspaceView({ branch }: WorkspaceViewProps) {
         </Tooltip>
       </div>
 
-      {operation?.inProgress && (
-        <div className="workspace-hint">
-          <span className="workspace-hint__text">
-            <ExclamationCircleOutlined />{' '}
-            {operation.conflicted.length > 0
-              ? t('workspace.unresolved', { count: operation.conflicted.length })
-              : t('workspace.conflictHint')}
-          </span>
-          <Space size={8}>
-            <Button
-              size="small"
-              type="primary"
-              disabled={!operation.canContinue}
-              onClick={async () => {
-                const outcome = await continueOp();
-                if (outcome) message.success(t('merge.done'));
-                else {
-                  const error = useOperationStore.getState().error;
-                  if (error) message.error(error.message);
-                }
-              }}
-            >
-              {t('workspace.continue')}
-            </Button>
-            {operation.kind === 'rebase' && (
-              <Button
-                size="small"
-                disabled={!operation.canSkip}
-                onClick={() => void useOperationStore.getState().skipOp()}
-              >
-                {t('workspace.skip')}
-              </Button>
-            )}
-            <Popconfirm
-              title={t('workspace.abortTitle')}
-              description={t('workspace.abortBody')}
-              okText={t('workspace.abort')}
-              okButtonProps={{ danger: true }}
-              cancelText={t('common.cancel')}
-              onConfirm={() => void abortOp()}
-            >
-              <Button size="small" danger>
-                {t('workspace.abort')}
-              </Button>
-            </Popconfirm>
-          </Space>
-        </div>
-      )}
-
       <div className={`workspace-groups${files.length === 0 ? ' workspace-groups--empty' : ''}`}>
         {loading && files.length === 0 && (
           <div className="workspace-loading">
@@ -252,11 +202,55 @@ export function WorkspaceView({ branch }: WorkspaceViewProps) {
           </div>
         )}
 
-        {conflictFiles.length > 0 && (
+        {operation?.inProgress && (
           <Group
             title={t('workspace.conflicts')}
-            hint={t('workspace.conflictHint')}
+            hint={
+              conflictFiles.length > 0
+                ? t('workspace.unresolved', { count: conflictFiles.length })
+                : t('workspace.conflictHint')
+            }
             count={conflictFiles.length}
+            actions={
+              <Space size={8}>
+                <Button
+                  size="small"
+                  type="primary"
+                  disabled={!operation.canContinue}
+                  onClick={async () => {
+                    const outcome = await continueOp();
+                    if (outcome) message.success(t('merge.done'));
+                    else {
+                      const error = useOperationStore.getState().error;
+                      if (error) message.error(error.message);
+                    }
+                  }}
+                >
+                  {t('workspace.continue')}
+                </Button>
+                {operation.kind === 'rebase' && (
+                  <Button
+                    size="small"
+                    disabled={!operation.canSkip}
+                    onClick={() => void useOperationStore.getState().skipOp()}
+                  >
+                    {t('workspace.skip')}
+                  </Button>
+                )}
+                <Popconfirm
+                  title={t('workspace.abortTitle')}
+                  description={t('workspace.abortBody')}
+                  okText={t('workspace.abort')}
+                  okButtonProps={{ danger: true }}
+                  cancelText={t('common.cancel')}
+                  onConfirm={() => void abortOp()}
+                >
+                  <Button size="small" danger>
+                    {t('workspace.abort')}
+                  </Button>
+                </Popconfirm>
+              </Space>
+            }
           >
             {conflictFiles.map((file) => (
               <Row
