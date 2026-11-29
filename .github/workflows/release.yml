@@ -19,7 +19,10 @@ jobs:
             label: macOS Intel
             target: x86_64-apple-darwin
             args: --target x86_64-apple-darwin --bundles dmg,app
-          - platform: macos-14
+          # GitHub 托管的 arm64 macOS runner 在当前账号下不可用
+          # （macos-14 报 "configuration 'macos-14-arm64-us-default' is not supported"），
+          # 因此在 Intel runner 上交叉编译 arm64 产物。
+          - platform: macos-13
             label: macOS Apple Silicon
             target: aarch64-apple-darwin
             args: --target aarch64-apple-darwin --bundles dmg,app
