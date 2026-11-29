@@ -66,6 +66,8 @@ export function RightPane() {
 
   return (
     <main className="right-pane">
+      <ActionBar />
+
       {isLocalBranch && (
         <Tabs
           className="right-pane__tabs"
@@ -78,9 +80,7 @@ export function RightPane() {
         />
       )}
 
-      <ActionBar />
-
-      <div className={`right-pane__content${isStash || (isLocalBranch && mainView === 'FILE_LIST') ? ' right-pane__content--flush' : ''}`}>
+      <div className="right-pane__content right-pane__content--flush">
         {isStash && selection.type === 'STASH' ? (
           <StashView index={selection.index} />
         ) : isLocalBranch && mainView === 'FILE_LIST' && worktreePath ? (

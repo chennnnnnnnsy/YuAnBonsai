@@ -18,6 +18,14 @@ export interface WorktreeInfo {
   isLocked: boolean;
   /** 是否为主工作区（git worktree list 的第一项） */
   isMain: boolean;
+  /** 创建时间（秒级时间戳）；主工作区为 0，前端固定排第一 */
+  createdAt: number;
+}
+
+/** 应用级设置（appConfigDir/settings.json）。 */
+export interface AppSettings {
+  /** 文件状态 / 贮藏视图左侧列表占比，0.2 ~ 0.7 */
+  splitRatio: number;
 }
 
 /** open_repo 的返回值。 */

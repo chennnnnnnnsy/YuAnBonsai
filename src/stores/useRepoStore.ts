@@ -44,6 +44,8 @@ interface RepoState {
   checkoutRemote(remoteRef: string, localName: string): Promise<AppErrorPayload | null>;
   createBranch(name: string, startPoint?: string): Promise<AppErrorPayload | null>;
   deleteBranch(name: string, force: boolean): Promise<AppErrorPayload | null>;
+  /** 删除绑定了其他工作区的分支：工作区一起删。 */
+  deleteBranchWithWorktree(branch: string, force: boolean): Promise<AppErrorPayload | null>;
   renameBranch(oldName: string, newName: string): Promise<AppErrorPayload | null>;
   createTag(name: string, message?: string, target?: string): Promise<AppErrorPayload | null>;
   restoreLastRepo(): Promise<void>;
@@ -273,6 +275,28 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     try {
       await branchApi.deleteBranch(currentWorktreePath, name, force);
       await get().refreshBranches();
+      return null;
+    } catch (error) {
+      return normalizeError(error);
+    }
+  },
+
+  deleteBranchWithWorktree: async (branch, force) => {
+    const { currentRepoPath, currentWorktreePath } = get();
+    const repoPath = currentRepoPath ?? currentWorktreePath;
+    if (!repoPath) return { code: 'INVALID_ARGUMENT', message: 'No repository open' };
+    try {
+      await branchApi.deleteBranchWithWorktree(repoPath, branch, force);
+      await get().refreshBranches();
+      await get().refreshWorktrees();
+      // 当前工作区可能被一起删掉了，回退到主工作区
+      const state = get();
+      const stillThere = state.worktrees.some((item) => item.path === state.currentWorktreePath);
+      if (!stillThere) {
+        const main = state.worktrees.find((item) => item.isMain);
+        if (main) await get().selectWorktree(main.path);
+        else await get().openRepo(repoPath, { silent: true });
+      }
       return null;
     } catch (error) {
       return normalizeError(error);

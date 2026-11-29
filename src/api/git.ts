@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
+  AppSettings,
   ConflictFile,
   BranchList,
   CommitFile,
@@ -158,6 +159,13 @@ export const branchApi = {
   deleteBranch: (worktreePath: string, name: string, force: boolean): Promise<void> =>
     invoke<void>('delete_branch', { worktreePath, name, force }),
 
+  deleteBranchWithWorktree: (
+    repoPath: string,
+    branch: string,
+    force: boolean,
+  ): Promise<WorktreeInfo[]> =>
+    invoke<WorktreeInfo[]>('delete_branch_with_worktree', { repoPath, branch, force }),
+
   renameBranch: (worktreePath: string, oldName: string, newName: string): Promise<void> =>
     invoke<void>('rename_branch', { worktreePath, oldName, newName }),
 
@@ -212,4 +220,11 @@ export const operationApi = {
   resolveSide(worktreePath: string, path: string, side: 'ours' | 'theirs') {
     return invoke<void>('resolve_conflict_side', { worktreePath, path, side });
   },
+};
+
+/** Phase 7：应用级设置。 */
+export const settingsApi = {
+  getSettings: (): Promise<AppSettings> => invoke<AppSettings>('get_settings'),
+  saveSplitRatio: (ratio: number): Promise<AppSettings> =>
+    invoke<AppSettings>('save_split_ratio', { ratio }),
 };

@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { projectApi } from '@/api/git';
 import { normalizeError } from '@/api/errors';
 import { useRepoStore } from '@/stores/useRepoStore';
+import { useNavStore } from '@/stores/useNavStore';
+import { useViewStore } from '@/stores/useViewStore';
 import type { AppErrorPayload, ProjectEntry } from '@/api/types';
 
 const LAST_PROJECT_KEY = 'bonsaiyuan:last-project';
@@ -74,6 +76,15 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     if (!path) return false;
     const opened = await useRepoStore.getState().openRepo(path, { silent: options?.silent });
     if (!opened) return false;
+
+    const repoState = useRepoStore.getState();
+    if (repoState.currentBranch && !repoState.isDetached) {
+      useNavStore.getState().select({ type: 'LOCAL_BRANCH', name: repoState.currentBranch });
+      useViewStore.getState().setMainView('FILE_LIST');
+    } else {
+      useNavStore.getState().reset();
+      useViewStore.getState().setMainView('COMMIT_GRAPH');
+    }
 
     const repoPath = useRepoStore.getState().repo?.rootPath ?? path;
     try {

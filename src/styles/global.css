@@ -2155,3 +2155,201 @@ textarea,
 .workspace-groups--empty .file-group {
   display: none;
 }
+
+/* ===== Phase 7：侧栏折叠、分支管理、分栏预览 ===== */
+
+.sidebar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 6px 14px;
+  border-bottom: 1px solid var(--serene-border);
+}
+
+.sidebar__head-title {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--serene-text-tertiary);
+}
+
+.sidebar--collapsed {
+  width: 56px;
+  min-width: 56px;
+  max-width: 56px;
+  padding: 8px 0;
+  align-items: center;
+  overflow: visible;
+}
+
+.sidebar-rail__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 4px 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--serene-text-secondary);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.sidebar-rail__icon:hover {
+  background: var(--serene-bg-selected);
+  color: var(--serene-primary);
+}
+
+.sidebar-rail__toggle {
+  margin-bottom: 8px;
+  color: var(--serene-text-tertiary);
+}
+
+.sidebar-flyout {
+  min-width: 220px;
+  max-width: 320px;
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.sidebar-flyout__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 2px 8px 6px;
+  border-bottom: 1px solid var(--serene-border);
+  margin-bottom: 4px;
+}
+
+.sidebar-flyout__title {
+  font-size: 12px;
+  color: var(--serene-text-tertiary);
+  letter-spacing: 0.04em;
+}
+
+.sidebar-flyout__body .sidebar-item {
+  padding-left: 6px;
+}
+
+.split-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.split-pane__left {
+  flex-grow: 0;
+  flex-shrink: 0;
+  min-width: 160px;
+  overflow: auto;
+}
+
+.split-pane__divider {
+  width: 5px;
+  flex: 0 0 5px;
+  cursor: col-resize;
+  background: transparent;
+  border-left: 1px solid var(--serene-border);
+  transition: background 0.15s ease;
+}
+
+.split-pane__divider:hover,
+body.split-dragging .split-pane__divider {
+  background: var(--serene-bg-selected);
+}
+
+body.split-dragging {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.split-pane__right {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+}
+
+.workspace-preview {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.workspace-preview .diff-view {
+  flex: 1;
+  min-width: 0;
+}
+
+.stash-files {
+  padding: 4px 0;
+}
+
+.branch-manager__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--serene-border);
+}
+
+.branch-manager__list {
+  max-height: 52vh;
+  overflow: auto;
+}
+
+.branch-manager__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--serene-border-soft, var(--serene-border));
+}
+
+.branch-manager__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.worktree-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.action-title__branch {
+  margin-left: 2px;
+}
+
+.commmit-detail__hash,
+.commit-detail__hash {
+  font-family: var(--serene-font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 12px;
+  color: var(--serene-text-secondary);
+}
+
+.commit-detail__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.branch-switch {
+  min-width: 200px;
+}

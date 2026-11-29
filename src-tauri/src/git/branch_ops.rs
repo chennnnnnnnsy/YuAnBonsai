@@ -2,15 +2,42 @@ use std::path::Path;
 
 use crate::error::{AppError, AppResult};
 use crate::git::cli;
-use crate::models::RepoInfo;
+use crate::models::{RepoInfo, WorktreeInfo};
 
 /// Phase 6 的分支 / 标签写操作，全部走系统 Git CLI（读写分离）。
 ///
 /// 命名规则统一在 Rust 侧收敛：`create_branch("feature/x")` 传短名，
 /// 内部补 `refs/heads/` 再做 libgit2 的合法性校验，避免前端各写一套正则。
+/// 校验规则对齐 `git check-ref-format --branch`（GitHub 也按这一套）：
+/// 允许大写、数字、中文、点、下划线、斜杠，拒绝空格与 `~ ^ : ? * [ \`、`..`、
+/// `@{`、以 `-` 开头、以 `/` 或 `.` 或 `.lock` 结尾、`//`、单独的 `@` / `HEAD`。
 fn valid_branch_name(name: &str) -> bool {
-    let full = format!("refs/heads/{name}");
-    git2::Reference::is_valid_name(&full)
+    let name = name.trim();
+    if name.is_empty() || name.starts_with('-') {
+        return false;
+    }
+    if name == "@" || name == "HEAD" || name.ends_with('.') || name.ends_with(".lock") {
+        return false;
+    }
+    if name.starts_with('/') || name.ends_with('/') || name.contains("//") {
+        return false;
+    }
+    if name.contains("@{") {
+        return false;
+    }
+    if name
+        .chars()
+        .any(|ch| ch.is_whitespace() || matches!(ch, '~' | '^' | ':' | '?' | '*' | '[' | '\\') || ch.is_control())
+    {
+        return false;
+    }
+    if name.split('/').any(|part| part.is_empty() || part.starts_with('.')) {
+        return false;
+    }
+    if name.contains("..") {
+        return false;
+    }
+    git2::Reference::is_valid_name(&format!("refs/heads/{name}"))
 }
 
 fn ensure_branch_name(name: &str) -> AppResult<()> {
@@ -60,6 +87,28 @@ pub fn delete_branch(worktree_path: &str, name: &str, force: bool) -> AppResult<
             )
             .with_detail(error.message))
         }
+        Err(error) => Err(error),
+    }
+}
+
+/// 删除绑定了工作区的分支：先移除那个工作区（必要时强制），再删分支。
+/// 返回删除后的工作区列表，前端据此刷新。
+pub fn delete_branch_with_worktree(
+    repo_path: &str,
+    branch: &str,
+    force: bool,
+) -> AppResult<Vec<WorktreeInfo>> {
+    let worktrees = super::worktree::list(repo_path)?;
+    let bound = worktrees
+        .iter()
+        .find(|entry| !entry.is_main && entry.branch.as_deref() == Some(branch));
+
+    if let Some(entry) = bound {
+        super::worktree::remove(repo_path, &entry.path, force)?;
+    }
+
+    match delete_branch(repo_path, branch, force) {
+        Ok(()) => super::worktree::list(repo_path),
         Err(error) => Err(error),
     }
 }
@@ -155,6 +204,48 @@ fn has_hint(error: &AppError, needle: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn branch_name_rules_allow_normal_names_and_reject_invalid_ones() {
+        for name in [
+            "hotfix/2202020",
+            "Feature/UPPER_1.0",
+            "feat/中文分支",
+            "release-2026.11",
+            "a/b/c",
+        ] {
+            assert!(valid_branch_name(name), "{name} 应合法");
+        }
+
+        for name in [
+            "",
+            "-x",
+            "a b",
+            "a..b",
+            "a@{b}",
+            "a~1",
+            "a^",
+            "a:b",
+            "a?",
+            "a*",
+            "a[b",
+            "a\\b",
+            "a//b",
+            "/a",
+            "a/",
+            "a.",
+            "a.lock",
+            ".hidden",
+            "a/.hidden",
+            "@",
+            "HEAD",
+        ] {
+            assert!(!valid_branch_name(name), "{name} 应非法");
+        }
+    }
+
+
     use super::*;
     use crate::git::testkit::{self, Sandbox};
 

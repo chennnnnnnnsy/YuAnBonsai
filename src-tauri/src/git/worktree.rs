@@ -20,7 +20,33 @@ const DIRTY_PREVIEW_LINES: usize = 20;
 /// 不经过 libgit2：porcelain 输出稳定、字段齐全，且与 CLI 写操作的语义完全一致。
 pub fn list(repo_path: &str) -> AppResult<Vec<WorktreeInfo>> {
     let stdout = cli::run(Path::new(repo_path), &["worktree", "list", "--porcelain"])?;
-    Ok(parse_porcelain(&stdout))
+    let mut worktrees = parse_porcelain(&stdout);
+    for entry in worktrees.iter_mut() {
+        entry.created_at = creation_stamp(entry);
+    }
+    Ok(worktrees)
+}
+
+/// git 不保存 worktree 的创建时间，这里取管理目录 `.git/worktrees/<name>` 的
+/// birthtime（macOS 有），拿不到时退化为 mtime；主工作区返回 0，由前端固定排第一。
+fn creation_stamp(entry: &WorktreeInfo) -> i64 {
+    if entry.is_main {
+        return 0;
+    }
+    let Ok(git_dir) = cli::run(
+        Path::new(&entry.path),
+        &["rev-parse", "--absolute-git-dir"],
+    ) else {
+        return 0;
+    };
+    let path = Path::new(git_dir.trim());
+    let stamp = std::fs::metadata(path)
+        .ok()
+        .and_then(|meta| meta.created().or_else(|_| meta.modified()).ok())
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|duration| duration.as_secs() as i64)
+        .unwrap_or(0);
+    stamp
 }
 
 /// 解析 porcelain 输出。每个 worktree 是一个空行分隔的块：
@@ -59,6 +85,7 @@ fn parse_porcelain(output: &str) -> Vec<WorktreeInfo> {
                 is_locked: false,
                 // porcelain 的第一块恒为主工作区
                 is_main: worktrees.is_empty(),
+                created_at: 0,
             });
             continue;
         }

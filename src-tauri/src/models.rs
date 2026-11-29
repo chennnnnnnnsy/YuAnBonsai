@@ -30,6 +30,9 @@ pub struct WorktreeInfo {
     pub is_locked: bool,
     /// git worktree list --porcelain 的第一项即主工作区
     pub is_main: bool,
+    /// 创建时间（秒级时间戳）。git 不记录创建时间，取 worktree 管理目录的
+    /// birthtime，拿不到时退化为 mtime；主工作区固定为 0。
+    pub created_at: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]

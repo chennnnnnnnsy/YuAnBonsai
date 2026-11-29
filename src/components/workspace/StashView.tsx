@@ -1,31 +1,32 @@
 import { useCallback, useEffect, useState } from 'react';
-import { App, Spin } from 'antd';
+import { App, Button, Spin, Tooltip } from 'antd';
+import { ColumnWidthOutlined } from '@ant-design/icons';
+
 import { workspaceApi } from '@/api/git';
 import { formatErrorDetail, normalizeError } from '@/api/errors';
 import { fileStatusMeta } from '@/lib/fileStatus';
-import { formatDateTime } from '@/lib/time';
 import { useRepoStore } from '@/stores/useRepoStore';
-import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import type { CommitFile, FileDiff } from '@/api/types';
 import { DiffView } from './DiffView';
+import { DiffModal } from './DiffModal';
+import { SplitPane } from './SplitPane';
 import { useT } from '@/i18n';
 
 /**
- * 左栏选中某个贮藏时的视图：文件清单 + Diff + 恢复/弹出/删除。
+ * 左栏选中某个贮藏时的视图：左侧文件清单、右侧内嵌单栏 Diff；
+ * 行尾按钮才打开两栏对比弹窗。
  */
 export function StashView({ index }: { index: number }) {
   const { message } = App.useApp();
   const t = useT();
   const worktreePath = useRepoStore((state) => state.currentWorktreePath);
-  const stashes = useWorkspaceStore((state) => state.stashes);
 
   const [files, setFiles] = useState<CommitFile[]>([]);
   const [selected, setSelected] = useState<CommitFile | null>(null);
   const [diff, setDiff] = useState<FileDiff | null>(null);
   const [loading, setLoading] = useState(false);
   const [diffLoading, setDiffLoading] = useState(false);
-
-  const stash = stashes.find((item) => item.index === index) ?? null;
+  const [modalFile, setModalFile] = useState<CommitFile | null>(null);
 
   const openDiff = useCallback(
     async (file: CommitFile) => {
@@ -68,63 +69,73 @@ export function StashView({ index }: { index: number }) {
     };
   }, [index, message, openDiff, worktreePath]);
 
+  if (!worktreePath) return null;
+
+  const list = (
+    <div className="stash-files">
+      {loading ? (
+        <div className="workspace-view__status">
+          <Spin size="small" />
+          <span>{t('stash.loading')}</span>
+        </div>
+      ) : files.length === 0 ? (
+        <div className="file-group__empty">{t('stash.empty')}</div>
+      ) : (
+        files.map((file) => {
+          const meta = fileStatusMeta(file.status);
+          return (
+            <div
+              key={file.path}
+              className={`file-row${selected?.path === file.path ? ' is-selected' : ''}`}
+              role="button"
+              tabIndex={0}
+              onClick={() => void openDiff(file)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  void openDiff(file);
+                }
+              }}
+            >
+              <span className={`file-row__badge file-row__badge--${meta.tone}`} title={meta.label}>
+                {meta.letter}
+              </span>
+              <span className="file-row__path">{file.path}</span>
+              <span className="file-row__stat file-row__stat--add">+{file.added}</span>
+              <span className="file-row__stat file-row__stat--del">-{file.deleted}</span>
+              <span className="file-row__actions" onClick={(event) => event.stopPropagation()}>
+                <Tooltip title={t('workspace.openDiff')}>
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<ColumnWidthOutlined />}
+                    onClick={() => setModalFile(file)}
+                  />
+                </Tooltip>
+              </span>
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+
   return (
     <div className="workspace-view">
-      <div className="workspace-view__list">
-        <header className="stash-header">
-          <div className="stash-header__title" title={stash?.message}>
-            {stash?.message ?? `stash@{${index}}`}
+      <SplitPane
+        left={list}
+        right={
+          <div className="workspace-preview">
+            <DiffView diff={diff} loading={diffLoading} emptyText={t('stash.previewEmpty')} />
           </div>
-          <div className="stash-header__meta">
-            {stash ? formatDateTime(stash.timestamp) : ''}
-            {stash && (
-              <>
-                {' · '}
-                <code>{stash.hash.slice(0, 7)}</code>
-              </>
-            )}
-          </div>
-        </header>
-
-        {loading ? (
-          <div className="workspace-view__status">
-            <Spin size="small" />
-            <span>{t('stash.loading')}</span>
-          </div>
-        ) : files.length === 0 ? (
-          <div className="file-group__empty">{t('stash.empty')}</div>
-        ) : (
-          files.map((file) => {
-            const meta = fileStatusMeta(file.status);
-            return (
-              <div
-                key={file.path}
-                className={`file-row${selected?.path === file.path ? ' is-selected' : ''}`}
-                role="button"
-                tabIndex={0}
-                onClick={() => void openDiff(file)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    void openDiff(file);
-                  }
-                }}
-              >
-                <span className={`file-row__badge file-row__badge--${meta.tone}`} title={meta.label}>
-                  {meta.letter}
-                </span>
-                <span className="file-row__path">{file.path}</span>
-                <span className="file-row__stat file-row__stat--add">+{file.added}</span>
-                <span className="file-row__stat file-row__stat--del">-{file.deleted}</span>
-              </div>
-            );
-          })
-        )}
-      </div>
-
-      <div className="workspace-view__diff">
-        <DiffView diff={diff} loading={diffLoading} />
-      </div>
+        }
+      />
+      <DiffModal
+        worktreePath={worktreePath}
+        file={modalFile}
+        stashIndex={index}
+        onClose={() => setModalFile(null)}
+      />
     </div>
   );
 }

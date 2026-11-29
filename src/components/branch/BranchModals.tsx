@@ -3,7 +3,7 @@ import { Alert, App, Button, Input, Modal, Select, Space, Typography } from 'ant
 import { useRepoStore } from '@/stores/useRepoStore';
 import { useT } from '@/i18n';
 import { formatErrorDetail } from '@/api/errors';
-import { validateBranchName } from '@/lib/worktree';
+import { branchNameError } from '@/lib/worktree';
 import type { AppErrorPayload } from '@/api/types';
 
 interface NewBranchModalProps {
@@ -30,7 +30,7 @@ export function NewBranchModal({ open, startPoint, onClose }: NewBranchModalProp
     setError(null);
   }, [open, startPoint]);
 
-  const invalid = name.trim().length > 0 && !validateBranchName(name.trim());
+  const nameError = name.trim().length > 0 ? branchNameError(name) : null;
 
   const submit = async () => {
     const trimmed = name.trim();
@@ -69,11 +69,11 @@ export function NewBranchModal({ open, startPoint, onClose }: NewBranchModalProp
             style={{ marginTop: 6 }}
             value={name}
             placeholder="feature/xxx"
-            status={invalid ? 'error' : undefined}
+            status={nameError ? 'error' : undefined}
             onChange={(event) => setName(event.target.value)}
             onPressEnter={() => void submit()}
           />
-          {invalid && <Typography.Text type="danger">{t('branch.invalidName')}</Typography.Text>}
+          {nameError && <Typography.Text type="danger">{t(nameError)}</Typography.Text>}
         </div>
         <div>
           <Typography.Text type="secondary">{t('branch.startPointLabel')}</Typography.Text>
@@ -99,7 +99,7 @@ export function NewBranchModal({ open, startPoint, onClose }: NewBranchModalProp
           <Button
             type="primary"
             loading={busy}
-            disabled={!name.trim() || invalid}
+            disabled={!name.trim() || nameError !== null}
             onClick={() => void submit()}
           >
             {t('common.create')}

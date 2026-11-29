@@ -3,7 +3,7 @@ import { Alert, Modal, Spin, Typography } from 'antd';
 import { workspaceApi } from '@/api/git';
 import { normalizeError } from '@/api/errors';
 import { useT } from '@/i18n';
-import type { FileDiff, FileStatus } from '@/api/types';
+import type { CommitFile, FileDiff, FileStatus } from '@/api/types';
 
 interface Cell {
   number: number | null;
@@ -55,17 +55,20 @@ function buildRows(diff: FileDiff): Row[] {
 
 interface DiffModalProps {
   worktreePath: string;
-  file: FileStatus | null;
+  file: FileStatus | CommitFile | null;
+  /** 传入时改为读取该贮藏里文件的差异。 */
+  stashIndex?: number;
   onClose(): void;
 }
 
-export function DiffModal({ worktreePath, file, onClose }: DiffModalProps) {
+export function DiffModal({ worktreePath, file, stashIndex, onClose }: DiffModalProps) {
   const t = useT();
   const [diff, setDiff] = useState<FileDiff | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const untracked = file?.status === 'untracked' && !file.staged;
+  const untracked =
+    stashIndex === undefined && file !== null && 'staged' in file && file.status === 'untracked' && !file.staged;
 
   useEffect(() => {
     if (!file) {
@@ -75,8 +78,11 @@ export function DiffModal({ worktreePath, file, onClose }: DiffModalProps) {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    workspaceApi
-      .getFileDiff(worktreePath, file.path, file.staged)
+    const request =
+      stashIndex === undefined
+        ? workspaceApi.getFileDiff(worktreePath, file.path, 'staged' in file ? file.staged : false)
+        : workspaceApi.getStashFileDiff(worktreePath, stashIndex, file.path);
+    request
       .then((next) => {
         if (!cancelled) setDiff(next);
       })
@@ -89,7 +95,7 @@ export function DiffModal({ worktreePath, file, onClose }: DiffModalProps) {
     return () => {
       cancelled = true;
     };
-  }, [worktreePath, file]);
+  }, [worktreePath, file, stashIndex]);
 
   const rows = useMemo(() => (diff ? buildRows(diff) : []), [diff]);
 

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { App, Button, Modal, Popconfirm, Tag, Tooltip, Typography } from 'antd';
-import { DeleteOutlined, LockOutlined } from '@ant-design/icons';
+import { App, Button, Modal, Tag, Tooltip, Typography } from 'antd';
+import { DeleteOutlined, LockOutlined, PlusOutlined } from '@ant-design/icons';
 import { useRepoStore } from '@/stores/useRepoStore';
 import { useT } from '@/i18n';
 import { basename } from '@/lib/path';
 import type { AppErrorPayload, WorktreeInfo } from '@/api/types';
+import { CreateWorktreeModal } from './CreateWorktreeModal';
 
 interface WorktreeManagerModalProps {
   open: boolean;
@@ -18,6 +19,7 @@ export function WorktreeManagerModal({ open, onClose }: WorktreeManagerModalProp
   const currentWorktreePath = useRepoStore((state) => state.currentWorktreePath);
   const removeWorktree = useRepoStore((state) => state.removeWorktree);
   const [pending, setPending] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const remove = async (worktree: WorktreeInfo, force: boolean): Promise<AppErrorPayload | null> => {
     setPending(worktree.path);
@@ -115,12 +117,16 @@ export function WorktreeManagerModal({ open, onClose }: WorktreeManagerModalProp
           );
         })}
       </div>
-      <Popconfirm title={t('worktree.mainHint')} open={false}>
-        <span />
-      </Popconfirm>
       <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
         {t('worktree.mainHint')}
       </Typography.Paragraph>
+      <div className="worktree-modal__footer">
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+          {t('sidebar.newWorktree')}
+        </Button>
+        <Button onClick={onClose}>{t('common.close')}</Button>
+      </div>
+      <CreateWorktreeModal open={createOpen} onClose={() => setCreateOpen(false)} />
     </Modal>
   );
 }

@@ -82,8 +82,15 @@ export function CommitDetail({
             {commit.message}
           </div>
           <div className="commit-detail__meta">
-            {commit.author} · {formatDateTime(commit.timestamp)} ·{' '}
-            {formatRelativeTime(commit.timestamp)}
+            <span>{commit.author}</span>
+            <span>·</span>
+            <span>{formatDateTime(commit.timestamp)}</span>
+            <span>·</span>
+            <span>{formatRelativeTime(commit.timestamp)}</span>
+            <span>·</span>
+            <code className="commit-detail__hash" title={commit.hash}>
+              {commit.shortHash}
+            </code>
           </div>
         </div>
         <Button
@@ -94,17 +101,6 @@ export function CommitDetail({
           onClick={onClose}
         />
       </header>
-
-      <div className="commit-detail__facts">
-        <span className="commit-detail__label">commit</span>
-        <code className="commit-detail__value">{commit.hash}</code>
-        {commit.parents.length > 0 && (
-          <>
-            <span className="commit-detail__label">parent</span>
-            <code className="commit-detail__value">{commit.parents.join(' ')}</code>
-          </>
-        )}
-      </div>
 
       <div className="commit-detail__body">
         <div className="commit-detail__files">

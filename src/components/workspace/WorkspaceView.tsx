@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { App, Button, Input, Popconfirm, Space, Spin, Tooltip, Typography } from 'antd';
 import {
   CheckOutlined,
@@ -9,13 +9,18 @@ import {
   RollbackOutlined,
   UndoOutlined,
 } from '@ant-design/icons';
+
+import { workspaceApi } from '@/api/git';
+import { formatErrorDetail, normalizeError } from '@/api/errors';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import { useRepoStore } from '@/stores/useRepoStore';
 import { useOperationStore } from '@/stores/useOperationStore';
 import { useT } from '@/i18n';
 import { DiffModal } from '@/components/workspace/DiffModal';
+import { DiffView } from '@/components/workspace/DiffView';
 import { MergeModal } from '@/components/workspace/MergeModal';
-import type { FileStatus } from '@/api/types';
+import { SplitPane } from '@/components/workspace/SplitPane';
+import type { FileDiff, FileStatus } from '@/api/types';
 
 const STATUS_LETTER: Record<string, string> = {
   added: 'A',
@@ -61,17 +66,32 @@ function Group({ title, hint, count, actions, children }: GroupProps) {
 
 interface RowProps {
   file: FileStatus;
+  selected?: boolean;
   onOpen(): void;
   trailing: React.ReactNode;
 }
 
-function Row({ file, onOpen, trailing }: RowProps) {
+function Row({ file, selected, onOpen, trailing }: RowProps) {
   return (
-    <div className="file-row" onClick={onOpen} role="button" tabIndex={0} onKeyDown={onOpen}>
+    <div
+      className={`file-row${selected ? ' is-selected' : ''}`}
+      onClick={onOpen}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
+    >
       <span className={`file-row__badge ${STATUS_CLASS[file.status] ?? ''}`}>
         {STATUS_LETTER[file.status] ?? '?'}
       </span>
-      <span className="file-row__path" title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}>
+      <span
+        className="file-row__path"
+        title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
+      >
         {file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
       </span>
       <span className="file-row__actions" onClick={(event) => event.stopPropagation()}>
@@ -106,6 +126,9 @@ export function WorkspaceView({ branch }: WorkspaceViewProps) {
 
   const [messageText, setMessageText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [previewFile, setPreviewFile] = useState<FileStatus | null>(null);
+  const [previewDiff, setPreviewDiff] = useState<FileDiff | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [diffFile, setDiffFile] = useState<FileStatus | null>(null);
   const [mergePath, setMergePath] = useState<string | null>(null);
 
@@ -116,11 +139,34 @@ export function WorkspaceView({ branch }: WorkspaceViewProps) {
   const { conflictFiles, staged, unstaged } = useMemo(() => {
     const conflicts = files.filter((file) => file.status === 'conflicted');
     const stagedFiles = files.filter((file) => file.staged && file.status !== 'conflicted');
-    const unstagedFiles = files.filter(
-      (file) => !file.staged && file.status !== 'conflicted',
-    );
+    const unstagedFiles = files.filter((file) => !file.staged && file.status !== 'conflicted');
     return { conflictFiles: conflicts, staged: stagedFiles, unstaged: unstagedFiles };
   }, [files]);
+
+  const openPreview = useCallback(
+    async (file: FileStatus) => {
+      if (!worktreePath) return;
+      setPreviewFile(file);
+      setPreviewDiff(null);
+      setPreviewLoading(true);
+      try {
+        setPreviewDiff(await workspaceApi.getFileDiff(worktreePath, file.path, file.staged));
+      } catch (error) {
+        message.error(formatErrorDetail(normalizeError(error)));
+      } finally {
+        setPreviewLoading(false);
+      }
+    },
+    [message, worktreePath],
+  );
+
+  // 刷新后选中的文件可能已经不存在，清掉预览避免展示过期内容。
+  useEffect(() => {
+    if (previewFile && !files.some((file) => file.path === previewFile.path && file.staged === previewFile.staged)) {
+      setPreviewFile(null);
+      setPreviewDiff(null);
+    }
+  }, [files, previewFile]);
 
   const canCommit = staged.length > 0 && messageText.trim().length > 0;
 
@@ -172,6 +218,206 @@ export function WorkspaceView({ branch }: WorkspaceViewProps) {
 
   if (!worktreePath) return null;
 
+  const listPane = (
+    <div className={`workspace-groups${files.length === 0 ? ' workspace-groups--empty' : ''}`}>
+      {loading && files.length === 0 && (
+        <div className="workspace-loading">
+          <Spin />
+        </div>
+      )}
+
+      {operation?.inProgress && (
+        <Group
+          title={t('workspace.conflicts')}
+          hint={
+            conflictFiles.length > 0
+              ? t('workspace.unresolved', { count: conflictFiles.length })
+              : t('workspace.conflictHint')
+          }
+          count={conflictFiles.length}
+          actions={
+            <Space size={8}>
+              <Button
+                size="small"
+                type="primary"
+                disabled={!operation.canContinue}
+                onClick={async () => {
+                  const outcome = await continueOp();
+                  if (outcome) message.success(t('merge.done'));
+                  else {
+                    const error = useOperationStore.getState().error;
+                    if (error) message.error(error.message);
+                  }
+                }}
+              >
+                {t('workspace.continue')}
+              </Button>
+              {operation.kind === 'rebase' && (
+                <Button
+                  size="small"
+                  disabled={!operation.canSkip}
+                  onClick={() => void useOperationStore.getState().skipOp()}
+                >
+                  {t('workspace.skip')}
+                </Button>
+              )}
+              <Popconfirm
+                title={t('workspace.abortTitle')}
+                description={t('workspace.abortBody')}
+                okText={t('workspace.abort')}
+                okButtonProps={{ danger: true }}
+                cancelText={t('common.cancel')}
+                onConfirm={() => void abortOp()}
+              >
+                <Button size="small" danger>
+                  {t('workspace.abort')}
+                </Button>
+              </Popconfirm>
+            </Space>
+          }
+        >
+          {conflictFiles.map((file) => (
+            <Row
+              key={`conflict-${file.path}`}
+              file={file}
+              onOpen={() => setMergePath(file.path)}
+              trailing={
+                <Tooltip title={t('workspace.openMerge')}>
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<MergeCellsOutlined />}
+                    onClick={() => setMergePath(file.path)}
+                  />
+                </Tooltip>
+              }
+            />
+          ))}
+        </Group>
+      )}
+
+      <Group
+        title={t('workspace.staged')}
+        count={staged.length}
+        actions={
+          staged.length > 0 ? (
+            <Tooltip title={t('workspace.unstageAll')}>
+              <Button
+                type="text"
+                size="small"
+                icon={<UndoOutlined />}
+                onClick={() => void unstageAll()}
+              />
+            </Tooltip>
+          ) : null
+        }
+      >
+        {staged.length === 0 ? (
+          <div className="file-group__empty">{t('workspace.noStaged')}</div>
+        ) : (
+          staged.map((file) => (
+            <Row
+              key={`staged-${file.path}`}
+              file={file}
+              selected={previewFile?.path === file.path && previewFile.staged}
+              onOpen={() => void openPreview(file)}
+              trailing={
+                <>
+                  <Tooltip title={t('workspace.unstage')}>
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<UndoOutlined />}
+                      onClick={() => void unstage(file)}
+                    />
+                  </Tooltip>
+                  <Tooltip title={t('workspace.openDiff')}>
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<ColumnWidthOutlined />}
+                      onClick={() => setDiffFile(file)}
+                    />
+                  </Tooltip>
+                </>
+              }
+            />
+          ))
+        )}
+      </Group>
+
+      <Group
+        title={t('workspace.unstaged')}
+        count={unstaged.length}
+        actions={
+          unstaged.length > 0 ? (
+            <>
+              <Tooltip title={t('workspace.stageAll')}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<PlusOutlined />}
+                  onClick={() => void stageAll()}
+                />
+              </Tooltip>
+              <Tooltip title={t('workspace.discardAll')}>
+                <Button
+                  type="text"
+                  size="small"
+                  danger
+                  icon={<RollbackOutlined />}
+                  onClick={confirmDiscardAll}
+                />
+              </Tooltip>
+            </>
+          ) : null
+        }
+      >
+        {unstaged.length === 0 ? (
+          <div className="file-group__empty">{t('workspace.noUnstaged')}</div>
+        ) : (
+          unstaged.map((file) => (
+            <Row
+              key={`unstaged-${file.path}`}
+              file={file}
+              selected={previewFile?.path === file.path && !previewFile.staged}
+              onOpen={() => void openPreview(file)}
+              trailing={
+                <>
+                  <Tooltip title={t('workspace.stage')}>
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<CheckOutlined />}
+                      onClick={() => void stage(file)}
+                    />
+                  </Tooltip>
+                  <Tooltip title={t('workspace.openDiff')}>
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<ColumnWidthOutlined />}
+                      onClick={() => setDiffFile(file)}
+                    />
+                  </Tooltip>
+                </>
+              }
+            />
+          ))
+        )}
+      </Group>
+
+      {!loading && files.length === 0 && (
+        <div className="workspace-empty">
+          <FileTextOutlined />
+          <span>
+            {t('workspace.clean')} · {branch}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="workspace-view">
       <div className="workspace-commit">
@@ -195,201 +441,18 @@ export function WorkspaceView({ branch }: WorkspaceViewProps) {
         </Tooltip>
       </div>
 
-      <div className={`workspace-groups${files.length === 0 ? ' workspace-groups--empty' : ''}`}>
-        {loading && files.length === 0 && (
-          <div className="workspace-loading">
-            <Spin />
+      <SplitPane
+        left={listPane}
+        right={
+          <div className="workspace-preview">
+            <DiffView
+              diff={previewDiff}
+              loading={previewLoading}
+              emptyText={t('workspace.previewEmpty')}
+            />
           </div>
-        )}
-
-        {operation?.inProgress && (
-          <Group
-            title={t('workspace.conflicts')}
-            hint={
-              conflictFiles.length > 0
-                ? t('workspace.unresolved', { count: conflictFiles.length })
-                : t('workspace.conflictHint')
-            }
-            count={conflictFiles.length}
-            actions={
-              <Space size={8}>
-                <Button
-                  size="small"
-                  type="primary"
-                  disabled={!operation.canContinue}
-                  onClick={async () => {
-                    const outcome = await continueOp();
-                    if (outcome) message.success(t('merge.done'));
-                    else {
-                      const error = useOperationStore.getState().error;
-                      if (error) message.error(error.message);
-                    }
-                  }}
-                >
-                  {t('workspace.continue')}
-                </Button>
-                {operation.kind === 'rebase' && (
-                  <Button
-                    size="small"
-                    disabled={!operation.canSkip}
-                    onClick={() => void useOperationStore.getState().skipOp()}
-                  >
-                    {t('workspace.skip')}
-                  </Button>
-                )}
-                <Popconfirm
-                  title={t('workspace.abortTitle')}
-                  description={t('workspace.abortBody')}
-                  okText={t('workspace.abort')}
-                  okButtonProps={{ danger: true }}
-                  cancelText={t('common.cancel')}
-                  onConfirm={() => void abortOp()}
-                >
-                  <Button size="small" danger>
-                    {t('workspace.abort')}
-                  </Button>
-                </Popconfirm>
-              </Space>
-            }
-          >
-            {conflictFiles.map((file) => (
-              <Row
-                key={`conflict-${file.path}`}
-                file={file}
-                onOpen={() => setMergePath(file.path)}
-                trailing={
-                  <Tooltip title={t('workspace.openMerge')}>
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<MergeCellsOutlined />}
-                      onClick={() => setMergePath(file.path)}
-                    />
-                  </Tooltip>
-                }
-              />
-            ))}
-          </Group>
-        )}
-
-        <Group
-          title={t('workspace.staged')}
-          count={staged.length}
-          actions={
-            staged.length > 0 ? (
-              <Tooltip title={t('workspace.unstageAll')}>
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<UndoOutlined />}
-                  onClick={() => void unstageAll()}
-                />
-              </Tooltip>
-            ) : null
-          }
-        >
-          {staged.length === 0 ? (
-            <div className="file-group__empty">{t('workspace.noStaged')}</div>
-          ) : (
-            staged.map((file) => (
-              <Row
-                key={`staged-${file.path}`}
-                file={file}
-                onOpen={() => setDiffFile(file)}
-                trailing={
-                  <>
-                    <Tooltip title={t('workspace.unstage')}>
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<UndoOutlined />}
-                        onClick={() => void unstage(file)}
-                      />
-                    </Tooltip>
-                    <Tooltip title={t('workspace.openDiff')}>
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<ColumnWidthOutlined />}
-                        onClick={() => setDiffFile(file)}
-                      />
-                    </Tooltip>
-                  </>
-                }
-              />
-            ))
-          )}
-        </Group>
-
-        <Group
-          title={t('workspace.unstaged')}
-          count={unstaged.length}
-          actions={
-            unstaged.length > 0 ? (
-              <>
-                <Tooltip title={t('workspace.stageAll')}>
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={<PlusOutlined />}
-                    onClick={() => void stageAll()}
-                  />
-                </Tooltip>
-                <Tooltip title={t('workspace.discardAll')}>
-                  <Button
-                    type="text"
-                    size="small"
-                    danger
-                    icon={<RollbackOutlined />}
-                    onClick={confirmDiscardAll}
-                  />
-                </Tooltip>
-              </>
-            ) : null
-          }
-        >
-          {unstaged.length === 0 ? (
-            <div className="file-group__empty">{t('workspace.noUnstaged')}</div>
-          ) : (
-            unstaged.map((file) => (
-              <Row
-                key={`unstaged-${file.path}`}
-                file={file}
-                onOpen={() => setDiffFile(file)}
-                trailing={
-                  <>
-                    <Tooltip title={t('workspace.stage')}>
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<CheckOutlined />}
-                        onClick={() => void stage(file)}
-                      />
-                    </Tooltip>
-                    <Tooltip title={t('workspace.openDiff')}>
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<ColumnWidthOutlined />}
-                        onClick={() => setDiffFile(file)}
-                      />
-                    </Tooltip>
-                  </>
-                }
-              />
-            ))
-          )}
-        </Group>
-
-        {!loading && files.length === 0 && (
-          <div className="workspace-empty">
-            <FileTextOutlined />
-            <span>
-              {t('workspace.clean')} · {branch}
-            </span>
-          </div>
-        )}
-      </div>
+        }
+      />
 
       <DiffModal worktreePath={worktreePath} file={diffFile} onClose={() => setDiffFile(null)} />
       <MergeModal path={mergePath} onClose={() => setMergePath(null)} />

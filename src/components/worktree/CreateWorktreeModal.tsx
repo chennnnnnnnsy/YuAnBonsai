@@ -6,7 +6,7 @@ import {
   deriveDetachedTarget,
   deriveWorktreeTarget,
   isAbsolutePath,
-  validateBranchName,
+  branchNameError,
 } from '@/lib/worktree';
 import { useT } from '@/i18n';
 import { formatErrorDetail } from '@/api/errors';
@@ -103,9 +103,9 @@ export function CreateWorktreeModal({ open, onClose }: { open: boolean; onClose(
       return;
     }
     if (values.mode === 'new') {
-      const invalid = validateBranchName(values.newBranch ?? '');
+      const invalid = branchNameError(values.newBranch ?? '');
       if (invalid) {
-        setError({ code: 'INVALID_BRANCH_NAME', message: invalid });
+        setError({ code: 'INVALID_BRANCH_NAME', message: t(invalid) });
         return;
       }
     }

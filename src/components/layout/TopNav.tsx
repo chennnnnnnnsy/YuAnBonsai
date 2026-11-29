@@ -15,6 +15,7 @@ import {
   SettingOutlined,
 } from '@ant-design/icons';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
+
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useRepoStore } from '@/stores/useRepoStore';
 import { useNavStore } from '@/stores/useNavStore';
@@ -23,8 +24,8 @@ import { workspaceApi } from '@/api/git';
 import { normalizeError } from '@/api/errors';
 import { useT, useI18nStore, type Locale } from '@/i18n';
 import { basename } from '@/lib/path';
-import type { ProjectEntry, WorktreeInfo } from '@/api/types';
-import { CreateWorktreeModal } from '@/components/worktree/CreateWorktreeModal';
+import type { ProjectEntry } from '@/api/types';
+import { BranchManagerModal } from '@/components/branch/BranchManagerModal';
 import { WorktreeManagerModal } from '@/components/worktree/WorktreeManagerModal';
 import {
   CloneProjectModal,
@@ -33,11 +34,6 @@ import {
 } from '@/components/project/ProjectModals';
 import { DetachedSyncModal } from '@/components/layout/DetachedSyncModal';
 
-function worktreeLabel(worktree: WorktreeInfo, mainLabel: string): string {
-  if (worktree.isMain) return mainLabel;
-  return worktree.branch ?? basename(worktree.path);
-}
-
 export function TopNav() {
   const t = useT();
   const { message } = App.useApp();
@@ -45,17 +41,15 @@ export function TopNav() {
   const currentProjectPath = useProjectStore((state) => state.currentProjectPath);
   const openProject = useProjectStore((state) => state.openProject);
 
-  const worktrees = useRepoStore((state) => state.worktrees);
   const currentWorktreePath = useRepoStore((state) => state.currentWorktreePath);
   const isDetached = useRepoStore((state) => state.isDetached);
-  const selectWorktree = useRepoStore((state) => state.selectWorktree);
   const refreshHead = useRepoStore((state) => state.refreshHead);
   const refreshBranches = useRepoStore((state) => state.refreshBranches);
   const refreshWorktrees = useRepoStore((state) => state.refreshWorktrees);
   const selectNav = useNavStore((state) => state.select);
 
-  const [createWorktreeOpen, setCreateWorktreeOpen] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
+  const [branchManagerOpen, setBranchManagerOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [cloneOpen, setCloneOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<ProjectEntry | null>(null);
@@ -70,7 +64,6 @@ export function TopNav() {
     () => projects.find((project) => project.path === currentProjectPath) ?? null,
     [projects, currentProjectPath],
   );
-  const currentWorktree = worktrees.find((worktree) => worktree.path === currentWorktreePath) ?? null;
 
   const projectItems: MenuProps['items'] = [
     {
@@ -123,27 +116,6 @@ export function TopNav() {
     },
   ];
 
-  const worktreeItems: MenuProps['items'] = [
-    ...worktrees.map((worktree) => ({
-      key: `worktree:${worktree.path}`,
-      label: (
-        <div className="menu-row">
-          <span className="menu-row__name">{worktreeLabel(worktree, t('nav.mainWorktree'))}</span>
-          {worktree.branch && <span className="menu-row__hint">{worktree.branch}</span>}
-          {worktree.isDetached && <span className="menu-row__hint">{t('worktree.detached')}</span>}
-          {worktree.path === currentWorktreePath && (
-            <Tag color="green" bordered={false}>
-              {t('nav.current')}
-            </Tag>
-          )}
-        </div>
-      ),
-    })),
-    { type: 'divider' },
-    { key: 'new-worktree', icon: <PlusOutlined />, label: t('nav.newWorktree') },
-    { key: 'manage-worktrees', icon: <FolderOutlined />, label: t('nav.manageWorktrees') },
-  ];
-
   const handleProjectMenu: MenuProps['onClick'] = async ({ key }) => {
     if (key.startsWith('project:')) {
       const path = key.slice('project:'.length);
@@ -161,7 +133,11 @@ export function TopNav() {
         setNewProjectOpen(true);
         break;
       case 'import-project': {
-        const picked = await openDialog({ directory: true, multiple: false, title: t('nav.importProject') });
+        const picked = await openDialog({
+          directory: true,
+          multiple: false,
+          title: t('nav.importProject'),
+        });
         if (typeof picked !== 'string') return;
         const opened = await openProject(picked);
         if (opened) {
@@ -180,19 +156,6 @@ export function TopNav() {
       default:
         break;
     }
-  };
-
-  const handleWorktreeMenu: MenuProps['onClick'] = async ({ key }) => {
-    if (key.startsWith('worktree:')) {
-      const path = key.slice('worktree:'.length);
-      await selectWorktree(path);
-      const branch = useRepoStore.getState().currentBranch;
-      if (branch) selectNav({ type: 'LOCAL_BRANCH', name: branch });
-      else useNavStore.getState().reset();
-      return;
-    }
-    if (key === 'new-worktree') setCreateWorktreeOpen(true);
-    if (key === 'manage-worktrees') setManagerOpen(true);
   };
 
   const runNetwork = async (kind: 'fetch' | 'pull' | 'push') => {
@@ -226,28 +189,7 @@ export function TopNav() {
         >
           <Button type="text" className="top-nav__context">
             <FolderOutlined />
-            <span className="top-nav__context-name">
-              {currentProject?.name ?? t('nav.projects')}
-            </span>
-            <DownOutlined className="top-nav__caret" />
-          </Button>
-        </Dropdown>
-
-        <span className="top-nav__sep">｜</span>
-
-        <Dropdown
-          menu={{ items: worktreeItems, onClick: handleWorktreeMenu }}
-          trigger={['click']}
-          placement="bottomLeft"
-          disabled={!currentProjectPath}
-        >
-          <Button type="text" className="top-nav__context" disabled={!currentProjectPath}>
-            <BranchesOutlined />
-            <span className="top-nav__context-name">
-              {currentWorktree
-                ? worktreeLabel(currentWorktree, t('nav.mainWorktree'))
-                : t('nav.workspace')}
-            </span>
+            <span className="top-nav__context-name">{currentProject?.name ?? t('nav.projects')}</span>
             <DownOutlined className="top-nav__caret" />
           </Button>
         </Dropdown>
@@ -287,18 +229,37 @@ export function TopNav() {
             {t('nav.push')}
           </Button>
         </Tooltip>
-        <Button
-          type="text"
-          icon={<SettingOutlined />}
-          onClick={() => setSettingsOpen(true)}
-        />
+
+        <Tooltip title={t('branch.manage')}>
+          <Button
+            type="text"
+            icon={<BranchesOutlined />}
+            disabled={!currentWorktreePath}
+            onClick={() => setBranchManagerOpen(true)}
+          >
+            {t('branch.manage')}
+          </Button>
+        </Tooltip>
+
+        <Tooltip title={t('app.manageWorktrees')}>
+          <Button
+            type="text"
+            icon={<FolderOutlined />}
+            disabled={!currentWorktreePath}
+            onClick={() => setManagerOpen(true)}
+          >
+            {t('app.manageWorktrees')}
+          </Button>
+        </Tooltip>
+
+        <Button type="text" icon={<SettingOutlined />} onClick={() => setSettingsOpen(true)} />
       </div>
 
       <NewProjectModal open={newProjectOpen} onClose={() => setNewProjectOpen(false)} />
       <CloneProjectModal open={cloneOpen} onClose={() => setCloneOpen(false)} />
       <RemoveProjectModal project={removeTarget} onClose={() => setRemoveTarget(null)} />
-      <CreateWorktreeModal open={createWorktreeOpen} onClose={() => setCreateWorktreeOpen(false)} />
       <WorktreeManagerModal open={managerOpen} onClose={() => setManagerOpen(false)} />
+      <BranchManagerModal open={branchManagerOpen} onClose={() => setBranchManagerOpen(false)} />
       <DetachedSyncModal mode={detachedMode} onClose={() => setDetachedMode(null)} />
 
       <Modal

@@ -8,29 +8,29 @@ import {
   Popconfirm,
   Select,
   Space,
-  Tag,
   Typography,
 } from 'antd';
 import {
   BranchesOutlined,
   CloudOutlined,
   DownOutlined,
-  MoreOutlined,
   TagOutlined,
 } from '@ant-design/icons';
-import { useRepoStore, useWorktreeForBranch } from '@/stores/useRepoStore';
+
+import { useRepoStore } from '@/stores/useRepoStore';
 import { useNavStore } from '@/stores/useNavStore';
 import { useOperationStore } from '@/stores/useOperationStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import { useViewStore } from '@/stores/useViewStore';
 import { useT } from '@/i18n';
 import { formatErrorDetail } from '@/api/errors';
+import { formatDateTime } from '@/lib/time';
 import { hasLocalBranch, localNameForRemote } from '@/lib/gitRefs';
 import type { AppErrorPayload } from '@/api/types';
 
 export function ActionBar() {
   const t = useT();
-  const { modal, message } = App.useApp();
+  const { message, modal } = App.useApp();
   const selection = useNavStore((state) => state.selection);
   const resetNav = useNavStore((state) => state.reset);
 
@@ -42,31 +42,50 @@ export function ActionBar() {
   const selectBranch = useRepoStore((state) => state.selectBranch);
   const checkoutRemote = useRepoStore((state) => state.checkoutRemote);
   const deleteBranch = useRepoStore((state) => state.deleteBranch);
+  const deleteBranchWithWorktree = useRepoStore((state) => state.deleteBranchWithWorktree);
   const renameBranch = useRepoStore((state) => state.renameBranch);
 
   const mergeBranch = useOperationStore((state) => state.merge);
   const rebaseOnto = useOperationStore((state) => state.rebase);
+  const stashes = useWorkspaceStore((state) => state.stashes);
   const applyStash = useWorkspaceStore((state) => state.stashApply);
   const popStash = useWorkspaceStore((state) => state.stashPop);
   const dropStash = useWorkspaceStore((state) => state.stashDrop);
   const setMainView = useViewStore((state) => state.setMainView);
   const setSelectedFile = useViewStore((state) => state.selectFile);
 
+  const [mergeOpen, setMergeOpen] = useState(false);
   const [mergeSource, setMergeSource] = useState<string | undefined>();
+  const [rebaseOpen, setRebaseOpen] = useState(false);
+  const [rebaseUpstream, setRebaseUpstream] = useState<string | undefined>();
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState('');
   const [remoteCheckoutOpen, setRemoteCheckoutOpen] = useState(false);
   const [remoteCheckoutName, setRemoteCheckoutName] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // 除主工作区外，已绑定分支的工作区不允许切换分支（后端同样会拦）。
   const activeWorktree = worktrees.find((item) => item.path === currentWorktreePath);
+  const mainWorktree = worktrees.find((item) => item.isMain);
+  const isOnMainWorktree = Boolean(activeWorktree?.isMain);
   const canSwitchBranch = !activeWorktree || activeWorktree.isMain;
 
   const localBranchName = selection?.type === 'LOCAL_BRANCH' ? selection.name : null;
   const remoteRef = selection?.type === 'REMOTE_BRANCH' ? selection.name : null;
   const stashIndex = selection?.type === 'STASH' ? selection.index : null;
-  const branchWorktree = useWorktreeForBranch(localBranchName);
+  const isMainBranch = Boolean(localBranchName && localBranchName === mainWorktree?.branch);
+
+  /** 主工作区下拉：当前分支 + 所有未被其他工作区绑定的本地分支。 */
+  const switchOptions = useMemo(() => {
+    const bound = new Set(
+      worktrees.filter((item) => !item.isMain && item.branch).map((item) => item.branch as string),
+    );
+    return branches.local
+      .filter((branch) => !bound.has(branch.name))
+      .map((branch) => ({
+        value: branch.name,
+        label: branch.name,
+      }));
+  }, [branches.local, worktrees]);
 
   const mergeOptions = useMemo(() => {
     const local = branches.local
@@ -93,7 +112,24 @@ export function ActionBar() {
     ];
   }, [branches, localBranchName, t]);
 
+  const rebaseOptions = useMemo(() => {
+    const remotePrefix = localBranchName ? `origin/${localBranchName}` : '';
+    const remoteMatch = branches.remote.find((branch) => branch.name === remotePrefix);
+    const options = [
+      ...(remoteMatch ? [{ value: remoteMatch.name, label: remoteMatch.name }] : []),
+      ...branches.local
+        .filter((branch) => branch.name !== localBranchName)
+        .map((branch) => ({ value: branch.name, label: branch.name })),
+    ];
+    return options;
+  }, [branches, localBranchName]);
+
   if (!currentWorktreePath || !selection) return null;
+
+  const openMerge = () => {
+    setMergeSource(undefined);
+    setMergeOpen(true);
+  };
 
   const runMerge = async () => {
     if (!mergeSource) return;
@@ -112,55 +148,83 @@ export function ActionBar() {
     } else {
       message.success(t('merge.done'));
     }
+    setMergeOpen(false);
     setMergeSource(undefined);
   };
 
-  const runRebase = (upstream: string) => {
-    modal.confirm({
-      title: t('rebase.title'),
-      content: (
-        <div className="operation-confirm">
-          <Typography.Paragraph>{t('rebase.body')}</Typography.Paragraph>
-          <Typography.Paragraph type="danger" strong>
-            {t('rebase.warning')}
-          </Typography.Paragraph>
-        </div>
-      ),
-      okText: t('rebase.start'),
-      okButtonProps: { danger: true },
-      cancelText: t('common.cancel'),
-      onOk: async () => {
-        const outcome = await rebaseOnto(upstream);
-        if (!outcome) return;
-        if (outcome.status === 'conflicted') {
-          setMainView('FILE_LIST');
-          message.warning(t('merge.conflict'));
-        } else {
-          message.success(t('rebase.title'));
-        }
-      },
-    });
+  const openRebase = () => {
+    const preferred = localBranchName ? `origin/${localBranchName}` : undefined;
+    const hasPreferred = preferred && branches.remote.some((branch) => branch.name === preferred);
+    const fallback = branches.local.find((branch) => branch.name === 'main')?.name;
+    setRebaseUpstream(hasPreferred ? preferred : fallback);
+    setRebaseOpen(true);
+  };
+
+  const runRebase = async () => {
+    if (!rebaseUpstream) return;
+    setBusy(true);
+    const outcome = await rebaseOnto(rebaseUpstream);
+    setBusy(false);
+    if (!outcome) {
+      const error = useOperationStore.getState().error;
+      if (error) message.error(`${error.message}${error.detail ? ` — ${error.detail}` : ''}`);
+      return;
+    }
+    if (outcome.status === 'conflicted') {
+      setMainView('FILE_LIST');
+      message.warning(t('merge.conflict'));
+    } else {
+      message.success(t('rebase.title'));
+    }
+    setRebaseOpen(false);
   };
 
   const runDelete = (name: string, force = false) => {
+    const bound = worktrees.find((item) => !item.isMain && item.branch === name);
     modal.confirm({
-      title: t('branch.deleteTitle', { name }),
-      content: force ? t('branch.forceDelete') : t('branch.deleteMergedOnly'),
+      title: t('branch.deleteTitle'),
+      content: bound ? (
+        <Typography.Paragraph type="danger" strong style={{ marginBottom: 0 }}>
+          {t('branch.deleteWithWorktree', { path: bound.path })}
+        </Typography.Paragraph>
+      ) : (
+        t('branch.deleteConfirm', { name })
+      ),
       okText: t('common.delete'),
       okButtonProps: { danger: true },
       cancelText: t('common.cancel'),
       onOk: async () => {
-        const failure = await deleteBranch(name, force);
+        setBusy(true);
+        const failure = bound
+          ? await deleteBranchWithWorktree(name, force)
+          : await deleteBranch(name, force);
+        setBusy(false);
         if (!failure) {
-          message.success(t('branch.delete', { name }));
+          message.success(t('branch.delete'));
           if (localBranchName === name) resetNav();
           return;
         }
-        if (!force && failure.code === 'BRANCH_NOT_MERGED') {
-          runDelete(name, true);
-        } else {
-          message.error(`${failure.message}${failure.detail ? ` — ${failure.detail}` : ''}`);
+        if (!force && (failure.code === 'BRANCH_NOT_MERGED' || failure.code === 'WORKTREE_DIRTY')) {
+          modal.confirm({
+            title: t('branch.forceDeleteTitle'),
+            content: (
+              <div>
+                <Typography.Paragraph>{t('branch.forceDeleteBody', { name })}</Typography.Paragraph>
+                {failure.detail && (
+                  <Typography.Paragraph type="danger" strong style={{ marginBottom: 0 }}>
+                    {failure.detail}
+                  </Typography.Paragraph>
+                )}
+              </div>
+            ),
+            okText: t('branch.forceDelete'),
+            okButtonProps: { danger: true },
+            cancelText: t('common.cancel'),
+            onOk: () => runDelete(name, true),
+          });
+          return;
         }
+        message.error(`${failure.message}${failure.detail ? ` — ${failure.detail}` : ''}`);
       },
     });
   };
@@ -169,14 +233,7 @@ export function ActionBar() {
     if (localBranchName) {
       return (
         <span className="action-title">
-          <BranchesOutlined />{' '}
-          {t(localBranchName === currentBranch && !isDetached ? 'branch.current' : 'branch.local')} ·{' '}
-          {localBranchName}
-          {localBranchName === currentBranch && !isDetached && (
-            <Tag color="green" bordered={false}>
-              HEAD
-            </Tag>
-          )}
+          <BranchesOutlined /> <span className="action-title__branch">{localBranchName}</span>
         </span>
       );
     }
@@ -202,95 +259,69 @@ export function ActionBar() {
   })();
 
   const subtitle = (() => {
-    if (localBranchName) {
-      return localBranchName === currentBranch
-        ? t('branch.hintCurrent')
-        : branchWorktree
-          ? t('branch.inUse', { name: branchWorktree.isMain ? t('nav.mainWorktree') : branchWorktree.branch ?? '' })
-          : t('branch.hintOther');
-    }
+    if (localBranchName) return null;
     if (remoteRef) {
       return hasLocalBranch(branches, remoteRef)
         ? t('branch.inUse', { name: localNameForRemote(remoteRef) })
         : t('branch.hintRemote');
     }
     if (selection.type === 'TAG') return t('sidebar.tags');
-    return t('stash.heading');
+    const stash = stashes.find((item) => item.index === stashIndex);
+    return stash ? `${stash.message} · ${formatDateTime(stash.timestamp)}` : null;
   })();
 
-  const otherItems = localBranchName
-    ? [
-        {
-          key: 'rebase',
-          label: t('branch.rebase'),
-          disabled: localBranchName !== currentBranch,
-        },
-        {
-          key: 'rename',
-          label: t('branch.rename'),
-        },
-        {
-          key: 'delete',
-          label: t('branch.delete'),
-          danger: true,
-        },
-      ]
-    : [];
-
   return (
-    <div className="action-bar">
-      <div className="action-bar__heading">
-        <div className="action-bar__title">{titleNode}</div>
-        <div className="action-bar__subtitle">{subtitle}</div>
-      </div>
+    <>
+      <div className="action-bar">
+        <div className="action-bar__heading">
+          <div className="action-bar__title">{titleNode}</div>
+          {subtitle && <div className="action-bar__subtitle">{subtitle}</div>}
+        </div>
 
-      <div className="action-bar__buttons">
-        {localBranchName && (
-          <>
-            {localBranchName !== currentBranch && (
-              <Button
-                type="primary"
-                disabled={!branchWorktree && !canSwitchBranch}
-                onClick={async () => {
-                  const result = await selectBranch(localBranchName);
-                  if (result && typeof result === 'object') {
-                    message.error(result.message);
-                  }
-                }}
-                title={!branchWorktree && !canSwitchBranch ? t('worktree.cannotSwitch') : undefined}
-              >
-                {t('branch.checkout')}
-              </Button>
-            )}
-            <Space.Compact>
-              <Select
-                className="merge-source"
-                value={mergeSource}
-                onChange={setMergeSource}
-                options={mergeOptions}
-                placeholder={t('merge.sourcePlaceholder')}
-                showSearch
-                optionFilterProp="value"
-                style={{ width: 220 }}
-              />
-              <Popconfirm
-                title={mergeSource ? `${mergeSource} → ${localBranchName}` : t('merge.title')}
-                description={t('merge.noFfNote')}
-                okText={t('merge.start')}
-                cancelText={t('common.cancel')}
-                disabled={!mergeSource}
-                onConfirm={() => void runMerge()}
-              >
-                <Button type="primary" ghost disabled={!mergeSource} loading={busy}>
-                  {t('branch.merge')}
-                </Button>
-              </Popconfirm>
-            </Space.Compact>
+        <div className="action-bar__buttons">
+          {localBranchName && isOnMainWorktree && (
+            <Select
+              className="branch-switch"
+              value={localBranchName}
+              options={switchOptions}
+              showSearch
+              optionFilterProp="value"
+              style={{ width: 220 }}
+              disabled={!canSwitchBranch}
+              onChange={async (name) => {
+                const result = await selectBranch(name);
+                if (result && result !== true) {
+                  message.error(`${result.message}${result.detail ? ` — ${result.detail}` : ''}`);
+                  return;
+                }
+                useNavStore.getState().select({ type: 'LOCAL_BRANCH', name });
+              }}
+            />
+          )}
+
+          {localBranchName && !isOnMainWorktree && (
+            <Typography.Text type="secondary">{localBranchName}</Typography.Text>
+          )}
+
+          {localBranchName && (
             <Dropdown
+              trigger={['click']}
               menu={{
-                items: otherItems,
+                items: [
+                  { key: 'merge', label: t('branch.merge') },
+                  {
+                    key: 'rebase',
+                    label: t('branch.rebase'),
+                    disabled: localBranchName !== currentBranch || isDetached,
+                  },
+                  { key: 'rename', label: t('branch.rename') },
+                  ...(isMainBranch
+                    ? []
+                    : [{ key: 'delete', label: t('branch.delete'), danger: true }]),
+                ],
                 onClick: ({ key }) => {
-                  if (key === 'rebase') runRebase(localBranchName);
+                  if (key === 'merge') openMerge();
+                  if (key === 'rebase') openRebase();
                   if (key === 'rename') {
                     setRenameValue(localBranchName);
                     setRenameOpen(true);
@@ -298,46 +329,102 @@ export function ActionBar() {
                   if (key === 'delete') runDelete(localBranchName);
                 },
               }}
-              trigger={['click']}
             >
-              <Button icon={<MoreOutlined />}>
+              <Button>
                 {t('branch.other')} <DownOutlined />
               </Button>
             </Dropdown>
-          </>
-        )}
+          )}
 
-        {remoteRef && !hasLocalBranch(branches, remoteRef) && (
-          <Button
-            type="primary"
-            onClick={() => {
-              setRemoteCheckoutName(localNameForRemote(remoteRef));
-              setRemoteCheckoutOpen(true);
-            }}
-          >
-            {t('branch.checkoutAsLocal')}
-          </Button>
-        )}
-
-        {stashIndex !== null && (
-          <>
-            <Button onClick={() => void applyStash(stashIndex)}>{t('stash.apply')}</Button>
-            <Button type="primary" onClick={() => void popStash(stashIndex)}>
-              {t('stash.pop')}
-            </Button>
-            <Popconfirm
-              title={t('stash.dropTitle')}
-              description={t('stash.dropBody', { ref: `stash@{${stashIndex}}` })}
-              okText={t('common.delete')}
-              okButtonProps={{ danger: true }}
-              cancelText={t('common.cancel')}
-              onConfirm={() => void dropStash(stashIndex)}
+          {remoteRef && !hasLocalBranch(branches, remoteRef) && (
+            <Button
+              type="primary"
+              onClick={() => {
+                setRemoteCheckoutName(localNameForRemote(remoteRef));
+                setRemoteCheckoutOpen(true);
+              }}
             >
-              <Button danger>{t('stash.drop')}</Button>
-            </Popconfirm>
-          </>
-        )}
+              {t('branch.checkoutAsLocal')}
+            </Button>
+          )}
+
+          {stashIndex !== null && (
+            <>
+              <Button onClick={() => void applyStash(stashIndex)}>{t('stash.apply')}</Button>
+              <Button type="primary" onClick={() => void popStash(stashIndex)}>
+                {t('stash.pop')}
+              </Button>
+              <Popconfirm
+                title={t('stash.dropTitle')}
+                description={t('stash.dropBody', { ref: `stash@{${stashIndex}}` })}
+                okText={t('common.delete')}
+                okButtonProps={{ danger: true }}
+                cancelText={t('common.cancel')}
+                onConfirm={() => void dropStash(stashIndex)}
+              >
+                <Button danger>{t('stash.drop')}</Button>
+              </Popconfirm>
+            </>
+          )}
+        </div>
       </div>
+
+      <Modal
+        open={mergeOpen}
+        title={t('branch.mergeTitle')}
+        okText={t('branch.merge')}
+        cancelText={t('common.cancel')}
+        confirmLoading={busy}
+        onCancel={() => setMergeOpen(false)}
+        onOk={() => void runMerge()}
+        okButtonProps={{ disabled: !mergeSource }}
+        destroyOnHidden
+      >
+        <Space direction="vertical" size={10} style={{ width: '100%' }}>
+          <Typography.Text type="secondary">{t('branch.mergeSource')}</Typography.Text>
+          <Select
+            value={mergeSource}
+            onChange={setMergeSource}
+            options={mergeOptions}
+            placeholder={t('merge.sourcePlaceholder')}
+            showSearch
+            optionFilterProp="value"
+            style={{ width: '100%' }}
+          />
+          <Typography.Text type="secondary">{t('branch.mergeHint')}</Typography.Text>
+        </Space>
+      </Modal>
+
+      <Modal
+        open={rebaseOpen}
+        title={t('rebase.title')}
+        okText={t('rebase.start')}
+        okButtonProps={{ danger: true, disabled: !rebaseUpstream }}
+        cancelText={t('common.cancel')}
+        confirmLoading={busy}
+        onCancel={() => setRebaseOpen(false)}
+        onOk={() => void runRebase()}
+        destroyOnHidden
+      >
+        <Space direction="vertical" size={10} style={{ width: '100%' }}>
+          <Typography.Text type="secondary">{t('branch.rebaseUpstream')}</Typography.Text>
+          <Select
+            value={rebaseUpstream}
+            onChange={setRebaseUpstream}
+            options={rebaseOptions}
+            showSearch
+            optionFilterProp="value"
+            style={{ width: '100%' }}
+            placeholder={t('branch.rebaseUpstreamRequired')}
+          />
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            {t('branch.rebaseUpstreamHelp')}
+          </Typography.Paragraph>
+          <Typography.Paragraph type="danger" strong style={{ marginBottom: 0 }}>
+            {t('rebase.warning')}
+          </Typography.Paragraph>
+        </Space>
+      </Modal>
 
       <Modal
         open={renameOpen}
@@ -358,13 +445,22 @@ export function ActionBar() {
           useNavStore.getState().select({ type: 'LOCAL_BRANCH', name: renameValue.trim() });
           setRenameOpen(false);
         }}
+        destroyOnHidden
       >
         <Input
           value={renameValue}
           onChange={(event) => setRenameValue(event.target.value)}
-          onPressEnter={() => {
-            const button = document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary');
-            button?.click();
+          onPressEnter={async () => {
+            if (!localBranchName || !renameValue.trim()) return;
+            setBusy(true);
+            const failure = await renameBranch(localBranchName, renameValue.trim());
+            setBusy(false);
+            if (failure) {
+              message.error(`${failure.message}${failure.detail ? ` — ${failure.detail}` : ''}`);
+              return;
+            }
+            useNavStore.getState().select({ type: 'LOCAL_BRANCH', name: renameValue.trim() });
+            setRenameOpen(false);
           }}
         />
       </Modal>
@@ -372,7 +468,7 @@ export function ActionBar() {
       <Modal
         open={remoteCheckoutOpen}
         title={t('branch.checkoutAsLocal')}
-        okText={t('branch.checkout')}
+        okText={t('branch.checkoutAsLocal')}
         cancelText={t('common.cancel')}
         confirmLoading={busy}
         onCancel={() => setRemoteCheckoutOpen(false)}
@@ -391,6 +487,7 @@ export function ActionBar() {
           useNavStore.getState().select({ type: 'LOCAL_BRANCH', name: remoteCheckoutName.trim() });
           setRemoteCheckoutOpen(false);
         }}
+        destroyOnHidden
       >
         <Typography.Paragraph type="secondary">{t('branch.hintRemote')}</Typography.Paragraph>
         <Input
@@ -398,6 +495,6 @@ export function ActionBar() {
           onChange={(event) => setRemoteCheckoutName(event.target.value)}
         />
       </Modal>
-    </div>
+    </>
   );
 }

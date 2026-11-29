@@ -5,6 +5,7 @@ mod error;
 mod git;
 mod models;
 mod projects;
+mod settings;
 
 use crate::error::AppResult;
 use crate::models::{
@@ -288,6 +289,28 @@ fn rename_branch(worktree_path: String, old_name: String, new_name: String) -> A
     git::branch_ops::rename_branch(&worktree_path, &old_name, &new_name)
 }
 
+/// Phase 7：删除绑定了工作区的分支（连同工作区一起删）
+#[tauri::command]
+fn delete_branch_with_worktree(
+    repo_path: String,
+    branch: String,
+    force: bool,
+) -> AppResult<Vec<models::WorktreeInfo>> {
+    git::branch_ops::delete_branch_with_worktree(&repo_path, &branch, force)
+}
+
+/// Phase 7：读取应用设置（左右分栏比例等）
+#[tauri::command]
+fn get_settings(app: AppHandle) -> AppResult<settings::AppSettings> {
+    settings::load(&app)
+}
+
+/// Phase 7：保存左右分栏比例
+#[tauri::command]
+fn save_split_ratio(app: AppHandle, ratio: f64) -> AppResult<settings::AppSettings> {
+    settings::save_split_ratio(&app, ratio)
+}
+
 /// Phase 6：新建标签（message 非空即附注标签）
 #[tauri::command]
 fn create_tag(
@@ -380,6 +403,9 @@ fn main() {
             clone_project,
             create_branch,
             delete_branch,
+            delete_branch_with_worktree,
+            get_settings,
+            save_split_ratio,
             rename_branch,
             create_tag,
             checkout_remote,

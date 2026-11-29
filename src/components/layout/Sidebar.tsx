@@ -1,23 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
-import { App, Button, Tooltip, Typography } from 'antd';
+import { Button, Popover, Tooltip, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import {
-  BranchesOutlined,
   CloudOutlined,
   DownOutlined,
+  FolderOpenOutlined,
   InboxOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
   PlusOutlined,
   RightOutlined,
   StarFilled,
   TagOutlined,
 } from '@ant-design/icons';
+
 import { useRepoStore } from '@/stores/useRepoStore';
 import { useViewStore } from '@/stores/useViewStore';
 import { useNavStore, isSameSelection, type NavSelection } from '@/stores/useNavStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import { useT } from '@/i18n';
-import { shortHash } from '@/lib/path';
+import { basename, shortHash } from '@/lib/path';
+import { sortWorktrees } from '@/lib/worktree';
 import { NewBranchModal, NewTagModal } from '@/components/branch/BranchModals';
+import { CreateWorktreeModal } from '@/components/worktree/CreateWorktreeModal';
+import type { WorktreeInfo } from '@/api/types';
+
+const COLLAPSE_KEY = 'bonsaiyuan:sidebar-collapsed';
 
 interface SectionProps {
   icon: ReactNode;
@@ -73,45 +81,185 @@ function Item({ icon, label, meta, title, selected, onSelect }: ItemProps) {
   );
 }
 
+interface FlyoutProps {
+  icon: ReactNode;
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}
+
+/** 折叠态：悬停图标向右弹出该分组内容。 */
+function Flyout({ icon, title, action, children }: FlyoutProps) {
+  const content = (
+    <div className="sidebar-flyout">
+      <div className="sidebar-flyout__head">
+        <span className="sidebar-flyout__title">{title}</span>
+        {action}
+      </div>
+      <div className="sidebar-flyout__body">{children}</div>
+    </div>
+  );
+  return (
+    <Popover content={content} placement="rightTop" trigger="hover" arrow={false}>
+      <button type="button" className="sidebar-rail__icon" title={title}>
+        {icon}
+      </button>
+    </Popover>
+  );
+}
+
 export function Sidebar() {
   const t = useT();
-  const { message } = App.useApp();
   const branches = useRepoStore((state) => state.branches);
   const currentBranch = useRepoStore((state) => state.currentBranch);
   const currentWorktreePath = useRepoStore((state) => state.currentWorktreePath);
   const worktrees = useRepoStore((state) => state.worktrees);
-  const selectBranch = useRepoStore((state) => state.selectBranch);
+  const selectWorktree = useRepoStore((state) => state.selectWorktree);
   const selection = useNavStore((state) => state.selection);
   const select = useNavStore((state) => state.select);
+  const reset = useNavStore((state) => state.reset);
   const stashes = useWorkspaceStore((state) => state.stashes);
   const loadWorkspace = useWorkspaceStore((state) => state.load);
 
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
   const [branchModalOpen, setBranchModalOpen] = useState(false);
   const [tagModalOpen, setTagModalOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
 
   useEffect(() => {
     if (currentWorktreePath) void loadWorkspace();
   }, [currentWorktreePath, loadWorkspace]);
 
+  const toggleCollapsed = () => {
+    setCollapsed((value) => {
+      const next = !value;
+      localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0');
+      return next;
+    });
+  };
+
   const startPoint = useMemo(() => {
-    if (selection?.type === 'LOCAL_BRANCH') return selection.name;
     if (selection?.type === 'TAG') return selection.name;
     return currentBranch ?? undefined;
   }, [selection, currentBranch]);
 
+  const sortedWorktrees = useMemo(() => sortWorktrees(worktrees), [worktrees]);
+
   const isSelected = (candidate: NavSelection) => isSameSelection(selection, candidate);
 
-  const handleLocalBranch = async (name: string) => {
-    const active = worktrees.find((item) => item.path === currentWorktreePath);
-    const bound = worktrees.some((item) => item.branch === name);
-    if (!bound && active && !active.isMain) {
-      message.warning(t('worktree.cannotSwitch'));
-      return;
+  const openWorktree = async (worktree: WorktreeInfo) => {
+    if (worktree.path !== currentWorktreePath) {
+      await selectWorktree(worktree.path);
     }
-    if (name !== currentBranch) await selectBranch(name);
-    select({ type: 'LOCAL_BRANCH', name });
-    useViewStore.getState().setMainView('FILE_LIST');
+    if (worktree.branch && !worktree.isDetached) {
+      select({ type: 'LOCAL_BRANCH', name: worktree.branch });
+      useViewStore.getState().setMainView('FILE_LIST');
+    } else {
+      reset();
+      useViewStore.getState().setMainView('COMMIT_GRAPH');
+    }
   };
+
+  const worktreeItems = (
+    <>
+      {sortedWorktrees.length === 0 && (
+        <span className="sidebar-empty">{t('sidebar.emptyWorktrees')}</span>
+      )}
+      {sortedWorktrees.map((worktree) => (
+        <Item
+          key={worktree.path}
+          icon={
+            worktree.isMain ? (
+              <StarFilled className="sidebar-item__star" />
+            ) : (
+              <FolderOpenOutlined />
+            )
+          }
+          label={basename(worktree.path)}
+          meta={worktree.branch ?? (worktree.isDetached ? t('worktree.detached') : '—')}
+          title={`${basename(worktree.path)} · ${worktree.branch ?? t('worktree.detached')}\n${worktree.path}`}
+          selected={
+            worktree.path === currentWorktreePath &&
+            (worktree.branch
+              ? isSelected({ type: 'LOCAL_BRANCH', name: worktree.branch })
+              : selection === null)
+          }
+          onSelect={() => void openWorktree(worktree)}
+        />
+      ))}
+    </>
+  );
+
+  const remoteItems = (
+    <>
+      {branches.remote.length === 0 && (
+        <span className="sidebar-empty">{t('sidebar.emptyRemote')}</span>
+      )}
+      {branches.remote.map((branch) => (
+        <Item
+          key={branch.fullName}
+          icon={<CloudOutlined />}
+          label={branch.name}
+          meta={shortHash(branch.target)}
+          selected={isSelected({ type: 'REMOTE_BRANCH', name: branch.name })}
+          onSelect={() => select({ type: 'REMOTE_BRANCH', name: branch.name })}
+        />
+      ))}
+    </>
+  );
+
+  const tagItems = (
+    <>
+      {branches.tags.length === 0 && <span className="sidebar-empty">{t('sidebar.emptyTags')}</span>}
+      {branches.tags.map((tag) => (
+        <Item
+          key={tag}
+          icon={<TagOutlined />}
+          label={tag}
+          selected={isSelected({ type: 'TAG', name: tag })}
+          onSelect={() => select({ type: 'TAG', name: tag })}
+        />
+      ))}
+    </>
+  );
+
+  const stashItems = (
+    <>
+      {stashes.length === 0 && <span className="sidebar-empty">{t('sidebar.emptyStashes')}</span>}
+      {stashes.map((stash) => (
+        <Item
+          key={`${stash.index}-${stash.hash}`}
+          icon={<InboxOutlined />}
+          label={stash.message}
+          meta={`#${stash.index}`}
+          selected={isSelected({ type: 'STASH', index: stash.index })}
+          onSelect={() => select({ type: 'STASH', index: stash.index })}
+        />
+      ))}
+    </>
+  );
+
+  const newWorktreeButton = (
+    <Tooltip title={t('sidebar.newWorktree')}>
+      <Button
+        type="text"
+        size="small"
+        icon={<PlusOutlined />}
+        onClick={() => setCreateOpen(true)}
+      />
+    </Tooltip>
+  );
+
+  const newTagButton = (
+    <Tooltip title={t('sidebar.newTag')}>
+      <Button
+        type="text"
+        size="small"
+        icon={<PlusOutlined />}
+        onClick={() => setTagModalOpen(true)}
+      />
+    </Tooltip>
+  );
 
   if (!currentWorktreePath) {
     return (
@@ -119,109 +267,69 @@ export function Sidebar() {
         <Typography.Paragraph type="secondary" className="sidebar__empty">
           {t('app.welcomeHint')}
         </Typography.Paragraph>
+        <CreateWorktreeModal open={createOpen} onClose={() => setCreateOpen(false)} />
+        <NewBranchModal open={branchModalOpen} onClose={() => setBranchModalOpen(false)} />
+        <NewTagModal open={tagModalOpen} onClose={() => setTagModalOpen(false)} />
+      </aside>
+    );
+  }
+
+  if (collapsed) {
+    return (
+      <aside className="sidebar sidebar--collapsed">
+        <Tooltip title={t('sidebar.expand')} placement="right">
+          <button type="button" className="sidebar-rail__icon sidebar-rail__toggle" onClick={toggleCollapsed}>
+            <MenuUnfoldOutlined />
+          </button>
+        </Tooltip>
+        <Flyout icon={<FolderOpenOutlined />} title={t('sidebar.worktrees')} action={newWorktreeButton}>
+          {worktreeItems}
+        </Flyout>
+        <Flyout icon={<CloudOutlined />} title={t('sidebar.remoteBranches')}>
+          {remoteItems}
+        </Flyout>
+        <Flyout icon={<TagOutlined />} title={t('sidebar.tags')} action={newTagButton}>
+          {tagItems}
+        </Flyout>
+        <Flyout icon={<InboxOutlined />} title={t('sidebar.stashes')}>
+          {stashItems}
+        </Flyout>
+
+        <CreateWorktreeModal open={createOpen} onClose={() => setCreateOpen(false)} />
+        <NewBranchModal open={branchModalOpen} startPoint={startPoint} onClose={() => setBranchModalOpen(false)} />
+        <NewTagModal open={tagModalOpen} target={startPoint} onClose={() => setTagModalOpen(false)} />
       </aside>
     );
   }
 
   return (
     <aside className="sidebar">
-      <Section
-        icon={<BranchesOutlined />}
-        title={t('sidebar.localBranches')}
-        action={
-          <Tooltip title={t('sidebar.newBranch')}>
-            <Button
-              type="text"
-              size="small"
-              icon={<PlusOutlined />}
-              onClick={() => setBranchModalOpen(true)}
-            />
-          </Tooltip>
-        }
-      >
-        {branches.local.length === 0 && (
-          <span className="sidebar-empty">{t('sidebar.emptyLocal')}</span>
-        )}
-        {branches.local.map((branch) => (
-          <Item
-            key={branch.fullName}
-            icon={branch.isHead ? <StarFilled className="sidebar-item__star" /> : <BranchesOutlined />}
-            label={branch.name}
-            meta={branch.isHead ? t('sidebar.head') : shortHash(branch.target)}
-            selected={isSelected({ type: 'LOCAL_BRANCH', name: branch.name })}
-            onSelect={() => void handleLocalBranch(branch.name)}
-          />
-        ))}
+      <div className="sidebar__head">
+        <span className="sidebar__head-title">{t('app.name')}</span>
+        <Tooltip title={t('sidebar.collapse')}>
+          <Button type="text" size="small" icon={<MenuFoldOutlined />} onClick={toggleCollapsed} />
+        </Tooltip>
+      </div>
+
+      <Section icon={<FolderOpenOutlined />} title={t('sidebar.worktrees')} action={newWorktreeButton}>
+        {worktreeItems}
       </Section>
 
       <Section icon={<CloudOutlined />} title={t('sidebar.remoteBranches')}>
-        {branches.remote.length === 0 && (
-          <span className="sidebar-empty">{t('sidebar.emptyRemote')}</span>
-        )}
-        {branches.remote.map((branch) => (
-          <Item
-            key={branch.fullName}
-            icon={<CloudOutlined />}
-            label={branch.name}
-            meta={shortHash(branch.target)}
-            selected={isSelected({ type: 'REMOTE_BRANCH', name: branch.name })}
-            onSelect={() => select({ type: 'REMOTE_BRANCH', name: branch.name })}
-          />
-        ))}
+        {remoteItems}
       </Section>
 
-      <Section
-        icon={<TagOutlined />}
-        title={t('sidebar.tags')}
-        action={
-          <Tooltip title={t('sidebar.newTag')}>
-            <Button
-              type="text"
-              size="small"
-              icon={<PlusOutlined />}
-              onClick={() => setTagModalOpen(true)}
-            />
-          </Tooltip>
-        }
-      >
-        {branches.tags.length === 0 && (
-          <span className="sidebar-empty">{t('sidebar.emptyTags')}</span>
-        )}
-        {branches.tags.map((tag) => (
-          <Item
-            key={tag}
-            icon={<TagOutlined />}
-            label={tag}
-            selected={isSelected({ type: 'TAG', name: tag })}
-            onSelect={() => select({ type: 'TAG', name: tag })}
-          />
-        ))}
+      <Section icon={<TagOutlined />} title={t('sidebar.tags')} action={newTagButton}>
+        {tagItems}
       </Section>
 
       <Section icon={<InboxOutlined />} title={t('sidebar.stashes')}>
-        {stashes.length === 0 && <span className="sidebar-empty">{t('sidebar.emptyStashes')}</span>}
-        {stashes.map((stash) => (
-          <Item
-            key={`${stash.index}-${stash.hash}`}
-            icon={<InboxOutlined />}
-            label={stash.message}
-            meta={`#${stash.index}`}
-            selected={isSelected({ type: 'STASH', index: stash.index })}
-            onSelect={() => select({ type: 'STASH', index: stash.index })}
-          />
-        ))}
+        {stashItems}
       </Section>
 
-      <NewBranchModal
-        open={branchModalOpen}
-        startPoint={startPoint}
-        onClose={() => setBranchModalOpen(false)}
-      />
-      <NewTagModal
-        open={tagModalOpen}
-        target={startPoint}
-        onClose={() => setTagModalOpen(false)}
-      />
+      <CreateWorktreeModal open={createOpen} onClose={() => setCreateOpen(false)} />
+      <NewBranchModal open={branchModalOpen} startPoint={startPoint} onClose={() => setBranchModalOpen(false)} />
+      <NewTagModal open={tagModalOpen} target={startPoint} onClose={() => setTagModalOpen(false)} />
     </aside>
   );
 }

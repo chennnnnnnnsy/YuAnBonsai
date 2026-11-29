@@ -5,6 +5,8 @@
  * 后端拿到的一定是最终事实，前端不做任何越权假设。
  */
 
+import type { WorktreeInfo } from '@/api/types';
+
 /** 把分支名压成目录名：feature/ui → feature-ui。 */
 export function branchToDirName(branch: string): string {
   const sanitized = branch
@@ -64,15 +66,45 @@ export function deriveDetachedTarget(repoPath: string): string {
   return parent ? `${parent}${separator}${dirName}` : dirName;
 }
 
-/** 与 Rust 端 `validate_branch_name` 对齐的轻量校验，返回错误文案或 null。 */
-export function validateBranchName(name: string): string | null {
-  const value = name.trim();
-  if (!value) return '分支名不能为空';
-  if (/\s/.test(value)) return '分支名不能包含空格';
-  if (value.startsWith('-')) return '分支名不能以 - 开头';
-  if (value.endsWith('/') || value.includes('//')) return '分支名不能以 / 结尾或包含 //';
-  if (/[~^:?*\[\]\\]/.test(value)) return '分支名不能包含 ~ ^ : ? * [ ] \\ 等字符';
-  if (value.includes('..')) return '分支名不能包含 ..';
-  if (value === 'HEAD') return 'HEAD 不是可用的分支名';
+/** 分支名错误对应的 i18n key；合法时返回 null。规则对齐 `git check-ref-format --branch`。 */
+export type BranchNameError =
+  | 'branch.nameError.empty'
+  | 'branch.nameError.dash'
+  | 'branch.nameError.space'
+  | 'branch.nameError.chars'
+  | 'branch.nameError.slash'
+  | 'branch.nameError.dot'
+  | 'branch.nameError.lock'
+  | 'branch.nameError.dots'
+  | 'branch.nameError.at'
+  | 'branch.nameError.reserved';
+
+export function branchNameError(raw: string): BranchNameError | null {
+  const name = raw.trim();
+  if (!name) return 'branch.nameError.empty';
+  if (name.startsWith('-')) return 'branch.nameError.dash';
+  if (/\s/.test(name)) return 'branch.nameError.space';
+  if (name === '@' || name === 'HEAD') return 'branch.nameError.reserved';
+  if (name.endsWith('.')) return 'branch.nameError.dot';
+  if (name.endsWith('.lock')) return 'branch.nameError.lock';
+  if (name.startsWith('/') || name.endsWith('/') || name.includes('//')) {
+    return 'branch.nameError.slash';
+  }
+  if (name.includes('@{')) return 'branch.nameError.at';
+  if (/[~^:?*\[\]\\]/.test(name)) return 'branch.nameError.chars';
+  if (name.split('/').some((part) => part.length === 0 || part.startsWith('.'))) {
+    return 'branch.nameError.dot';
+  }
+  if (name.includes('..')) return 'branch.nameError.dots';
   return null;
+}
+
+/** 主工作区固定第一，其余按创建时间升序（createdAt 缺失时按路径兜底保证稳定）。 */
+export function sortWorktrees(worktrees: WorktreeInfo[]): WorktreeInfo[] {
+  return [...worktrees].sort((left, right) => {
+    if (left.isMain !== right.isMain) return left.isMain ? -1 : 1;
+    const delta = (left.createdAt || 0) - (right.createdAt || 0);
+    if (delta !== 0) return delta;
+    return left.path.localeCompare(right.path);
+  });
 }
