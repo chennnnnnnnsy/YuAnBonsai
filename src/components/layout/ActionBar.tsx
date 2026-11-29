@@ -72,16 +72,21 @@ export function ActionBar() {
 
   useEffect(() => {
     let cancelled = false;
-    openWithApi
-      .list()
-      .then((items) => {
-        if (!cancelled) setOpenWith(items.filter((item) => item.installed));
-      })
-      .catch(() => {
-        if (!cancelled) setOpenWith([]);
-      });
+    const reload = () => {
+      openWithApi
+        .list()
+        .then((items) => {
+          if (!cancelled) setOpenWith(items.filter((item) => item.installed));
+        })
+        .catch(() => {
+          if (!cancelled) setOpenWith([]);
+        });
+    };
+    reload();
+    window.addEventListener('bonsai:settings-changed', reload);
     return () => {
       cancelled = true;
+      window.removeEventListener('bonsai:settings-changed', reload);
     };
   }, [currentWorktreePath]);
 

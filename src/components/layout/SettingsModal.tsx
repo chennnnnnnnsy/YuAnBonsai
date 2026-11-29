@@ -84,6 +84,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose(): voi
       await openWithApi.save(entries);
       setDirty(false);
       message.success(t('openWith.saved'));
+      window.dispatchEvent(new Event('bonsai:settings-changed'));
     } catch {
       message.error(t('openWith.saveFailed'));
     } finally {
