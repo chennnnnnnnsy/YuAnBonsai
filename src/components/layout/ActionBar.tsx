@@ -9,6 +9,7 @@ import {
   Popover,
   Select,
   Space,
+  Tooltip,
   Typography,
 } from 'antd';
 import {
@@ -256,11 +257,7 @@ export function ActionBar() {
 
   const subtitle = (() => {
     if (localBranchName) return null;
-    if (remoteRef) {
-      return hasLocalBranch(branches, remoteRef)
-        ? t('branch.inUse', { name: localNameForRemote(remoteRef) })
-        : t('branch.hintRemote');
-    }
+    if (remoteRef) return null;
     if (selection.type === 'TAG') return t('sidebar.tags');
     const stash = stashes.find((item) => item.index === stashIndex);
     return stash ? `${stash.message} · ${formatDateTime(stash.timestamp)}` : null;
@@ -393,7 +390,7 @@ export function ActionBar() {
 
           {subtitle && <span className="action-bar__subtitle">{subtitle}</span>}
 
-          {openWith.length > 0 && currentWorktreePath && (
+          {openWith.length > 0 && localBranchName && currentWorktreePath && (
             <Dropdown
               trigger={['click']}
               menu={{
@@ -419,16 +416,23 @@ export function ActionBar() {
         </div>
 
         <div className="action-bar__buttons">
-          {remoteRef && !hasLocalBranch(branches, remoteRef) && (
-            <Button
-              type="primary"
-              onClick={() => {
-                setRemoteCheckoutName(localNameForRemote(remoteRef));
-                setRemoteCheckoutOpen(true);
-              }}
+          {remoteRef && (
+            <Tooltip
+              title={hasLocalBranch(branches, remoteRef) ? t('branch.localExists') : undefined}
             >
-              {t('branch.checkoutAsLocal')}
-            </Button>
+              <span>
+                <Button
+                  type="primary"
+                  disabled={hasLocalBranch(branches, remoteRef)}
+                  onClick={() => {
+                    setRemoteCheckoutName(localNameForRemote(remoteRef));
+                    setRemoteCheckoutOpen(true);
+                  }}
+                >
+                  {t('branch.checkoutAsLocal')}
+                </Button>
+              </span>
+            </Tooltip>
           )}
 
           {stashIndex !== null && (

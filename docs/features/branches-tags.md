@@ -49,7 +49,7 @@
 - 本地同名分支已存在 → `BRANCH_ALREADY_EXISTS`；
 - 否则 `git checkout -b <local> --track <remote_ref>`，返回新的 `RepoInfo`。
 
-UI 规则：左栏选中远程分支时，右栏出现「检出为本地分支」按钮；**已有同名本地分支时按钮隐藏**（判断在 `src/lib/gitRefs.ts::hasLocalBranch`）。
+UI 规则：左栏选中远程分支时，右栏始终显示「检出为本地分支」按钮；**已有同名本地分支时按钮置灰并提示「已有同名的本地分支。」**（判断在 `src/lib/gitRefs.ts::hasLocalBranch`）。远程分支视图不再显示「可检出为本地分支」副标题，也不显示「打开目录」——后者只在选中本地分支（有绑定工作区）时出现。
 
 ## 创建 / 重命名 / 删除
 

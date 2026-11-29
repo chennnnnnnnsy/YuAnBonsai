@@ -49,7 +49,7 @@ The branch name is read-only. Clicking another branch in the left sidebar:
 - a local branch with the same name already exists → `BRANCH_ALREADY_EXISTS`;
 - otherwise `git checkout -b <local> --track <remote_ref>`, returning the new `RepoInfo`.
 
-UI rule: when a remote branch is selected in the left sidebar, a 「检出为本地分支」 (Check out as local branch) button appears in the right pane; **the button is hidden when a local branch with the same name already exists** (the check lives in `src/lib/gitRefs.ts::hasLocalBranch`).
+UI rule: when a remote branch is selected in the left sidebar, the 「检出为本地分支」 (Check out as local branch) button is always shown; **when a local branch with the same name already exists it is disabled, with the tooltip 「已有同名的本地分支。」 (a local branch with the same name already exists)** (the check lives in `src/lib/gitRefs.ts::hasLocalBranch`). The remote-branch view no longer renders the "can be checked out" subtitle, nor the 「打开目录」 (open directory) menu — the latter only appears for a local branch, which has a bound worktree.
 
 ## Create / rename / delete
 

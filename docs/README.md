@@ -19,6 +19,7 @@
    - [features/workspace-diff.md](features/workspace-diff.md)
    - [features/operations.md](features/operations.md)
 5. [dev-guide.md](dev-guide.md) —— 构建、测试、调试、常见坑与已知限制。
+6. [history.md](history.md) —— 每个阶段做了什么、为什么这样设计（排查「这功能哪来的」时读）。
 
 ## 文档地图
 
@@ -33,6 +34,7 @@
 | `features/workspace-diff.md` | 文件状态怎么分类？暂存/丢弃/预览怎么走？Diff 结构？ | 动文件状态、Diff 弹窗 |
 | `features/operations.md` | merge/rebase 状态机？冲突三方怎么对齐？stash 与网络操作？ | 动操作条、冲突解决、同步 |
 | `dev-guide.md` | 怎么跑起来？测试怎么写？有哪些坑？ | 每次开发前 |
+| `history.md` | 某个能力是哪个阶段加的？当时的取舍是什么？ | 追溯设计、写发布说明 |
 
 ## 快速定位：改什么看哪里
 

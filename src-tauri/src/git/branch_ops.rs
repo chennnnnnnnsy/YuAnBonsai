@@ -204,8 +204,6 @@ fn has_hint(error: &AppError, needle: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn branch_name_rules_allow_normal_names_and_reject_invalid_ones() {
         for name in [

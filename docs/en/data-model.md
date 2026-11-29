@@ -142,7 +142,7 @@ Reason: during a rebase, git's ours is the upstream and theirs is the commit bei
 | --- | --- | --- |
 | `splitRatio` | 0.4 | 0.2 ~ 0.7 (files/stash left-right split) |
 | `commitDetailRatio` | 0.7 | 0.2 ~ 0.85 (commit detail overlay height) |
-| `openWith` | four built-in entries | "Open directory" tool list |
+| `openWith` | built per platform (macOS: Terminal/VSCode/Zed/Cursor; Windows: wt/code/cursor; Linux: gnome-terminal/code/cursor) | "Open directory" tool list; an empty array falls back to the platform defaults |
 
 Both ratio fields carry `#[serde(default = "...")]`: a `settings.json` written by an older version that lacks the field will neither fail to parse nor reset the user's existing ratios.
 

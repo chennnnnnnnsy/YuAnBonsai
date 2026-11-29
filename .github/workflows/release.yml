@@ -1,0 +1,122 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-13
+            label: macOS Intel
+            target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin --bundles dmg,app
+          - platform: macos-14
+            label: macOS Apple Silicon
+            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin --bundles dmg,app
+          - platform: ubuntu-22.04
+            label: Linux x64
+            target: ''
+            args: --bundles deb,appimage
+          - platform: windows-latest
+            label: Windows x64
+            target: ''
+            args: --bundles nsis,msi
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libxdo-dev \
+            patchelf \
+            cmake \
+            pkg-config \
+            build-essential
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Rust (host target)
+        if: matrix.target == ''
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Rust (cross target)
+        if: matrix.target != ''
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: ${{ matrix.platform }}-${{ matrix.target }}
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and attach to release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: BonsaiYuAn ${{ github.ref_name }}
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}
+          releaseBody: |
+            BonsaiYuAn —— 跨平台 Git 桌面客户端（Tauri 2 + React + Rust），以 Worktree 为一等公民。
+
+            ### 下载
+            - macOS（Intel / Apple Silicon）：`.dmg`
+            - Windows x64：`-setup.exe`（推荐）或 `.msi`
+            - Linux x64：`.deb` 或 `.AppImage`
+
+            ### 说明
+            - 安装包未做代码签名 / 公证：macOS 首次打开请右键 → 打开；Windows 可能触发 SmartScreen 提示。
+            - 需要系统已安装 Git——读操作走 git2，写操作调用系统 Git CLI。
+            - 完整文档见仓库 `docs/` 目录（中英双语）。
+
+            ---
+
+            BonsaiYuAn — a cross-platform Git desktop client (Tauri 2 + React + Rust) built around worktrees.
+
+            ### Downloads
+            - macOS (Intel / Apple Silicon): `.dmg`
+            - Windows x64: `-setup.exe` (recommended) or `.msi`
+            - Linux x64: `.deb` or `.AppImage`
+
+            ### Notes
+            - Bundles are not code-signed or notarized: on macOS use right-click → Open the first time; Windows may show a SmartScreen prompt.
+            - Git must be installed — reads go through git2, writes shell out to the system Git CLI.
+            - Full documentation lives in `docs/` (Chinese and English).

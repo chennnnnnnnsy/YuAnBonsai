@@ -21,6 +21,7 @@ Installation and usage instructions live in the repository-root `README.md` and 
    - [features/workspace-diff.md](features/workspace-diff.md)
    - [features/operations.md](features/operations.md)
 5. [dev-guide.md](dev-guide.md) — build, test, debug, common pitfalls, and known limitations.
+6. [history.md](history.md) — what landed in each phase and why (useful when tracing where a capability came from).
 
 ## Documentation map
 
@@ -35,6 +36,7 @@ Installation and usage instructions live in the repository-root `README.md` and 
 | `features/workspace-diff.md` | How are file statuses classified? How do stage/discard/preview work? What is the Diff structure? | Touching file status, the Diff modal |
 | `features/operations.md` | How does the merge/rebase state machine work? How are the three conflict sides aligned? stash and network operations? | Touching the operation bar, conflict resolution, sync |
 | `dev-guide.md` | How do I run it? How do I write tests? What are the pitfalls? | Before every development session |
+| `history.md` | Which phase introduced a capability, and what were the trade-offs? | Tracing design decisions, writing release notes |
 
 ## Quick lookup: where to look for what
 

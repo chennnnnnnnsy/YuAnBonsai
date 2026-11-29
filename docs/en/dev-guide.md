@@ -73,7 +73,7 @@ cargo fmt && cargo clippy --all-targets
 - Merge commit messages use the git default (`Merge branch 'x'`); there is no custom template.
 - Binary conflicts can only choose a side for the whole file; there is no byte-level merge.
 - The frontend does no code splitting; the bundle is about 950 kB (about 303 kB gzipped).
-- "Open directory" detection and launch are implemented for macOS; Windows/Linux require the user to configure the target manually.
+- "Open directory" is implemented per platform: macOS uses `open -Ra` plus `Terminal.app`; Windows uses `where` plus the common `%LOCALAPPDATA%` / `%ProgramFiles%` locations, with `wt` as the default terminal; Linux uses `which` plus `/usr/bin` and `/snap/bin`, with `gnome-terminal` as the default terminal. Tools that cannot be detected are hidden from the menu.
 - Not implemented: interactive rebase (squash/reword), UI for cherry-pick/revert (the backend can detect the state), credential management for multiple remotes, and submodules.
 
 ## Commit and documentation conventions

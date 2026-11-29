@@ -19,7 +19,11 @@ export function localNameForRemote(remoteBranch: string): string {
 }
 
 export function hasLocalBranch(branches: BranchList, name: string): boolean {
-  return branches.local.some((branch) => branch.name === name);
+  // 入参既可能是本地名（feature/ui），也可能是远程名（origin/feature/ui）；
+  // 后者需要先去掉远端前缀，否则永远匹配不到。
+  const isRemoteName = branches.remote.some((branch) => branch.name === name);
+  const short = isRemoteName ? remoteBranchShortName(name) : name;
+  return branches.local.some((branch) => branch.name === short);
 }
 
 /** 下拉里出现的远端名（去重，按字母序）。 */

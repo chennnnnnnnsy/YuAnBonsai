@@ -142,7 +142,7 @@
 | --- | --- | --- |
 | `splitRatio` | 0.4 | 0.2 ~ 0.7（文件状态/贮藏左右分栏） |
 | `commitDetailRatio` | 0.7 | 0.2 ~ 0.85（提交详情浮层高度） |
-| `openWith` | 内置四项 | 「打开目录」工具列表 |
+| `openWith` | 按平台内置（macOS：Terminal/VSCode/Zed/Cursor；Windows：wt/code/cursor；Linux：gnome-terminal/code/cursor） | 「打开目录」工具列表；空数组回落到平台默认 |
 
 两个比例字段都带 `#[serde(default = "...")]`：旧版本写下的 `settings.json` 缺字段时不会解析失败、不会把用户已有比例重置。
 

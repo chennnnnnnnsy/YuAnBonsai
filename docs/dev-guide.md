@@ -73,7 +73,7 @@ cargo fmt && cargo clippy --all-targets
 - merge 的提交信息使用 git 默认（`Merge branch 'x'`），没有自定义模板。
 - 二进制冲突只能整文件选边，没有逐字节合并。
 - 前端未做 code splitting，产物约 950 kB（gzip 约 303 kB）。
-- 「打开目录」的检测与启动按 macOS 实现，Windows/Linux 需要用户手动配置 target。
+- 「打开目录」按平台实现：macOS 用 `open -Ra` + `Terminal.app`；Windows 用 `where` 和 `%LOCALAPPDATA%`/`%ProgramFiles%` 常见路径，终端默认 `wt`；Linux 用 `which` 和 `/usr/bin`、`/snap/bin`，终端默认 `gnome-terminal`。检测不到的工具不会出现在下拉里。
 - 未实现：交互式 rebase（squash/reword）、cherry-pick/revert 的 UI（后端能识别状态）、多个远程的凭据管理、子模块。
 
 ## 提交与文档约定
