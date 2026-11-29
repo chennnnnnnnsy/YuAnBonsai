@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   App,
   Button,
@@ -25,10 +25,11 @@ import { useOperationStore } from '@/stores/useOperationStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import { useViewStore } from '@/stores/useViewStore';
 import { useT } from '@/i18n';
-import { formatErrorDetail } from '@/api/errors';
+import { formatErrorDetail, normalizeError } from '@/api/errors';
+import { openWithApi } from '@/api/git';
 import { formatDateTime } from '@/lib/time';
 import { hasLocalBranch, localNameForRemote } from '@/lib/gitRefs';
-import type { AppErrorPayload } from '@/api/types';
+import type { AppErrorPayload, OpenWithOption } from '@/api/types';
 
 export function ActionBar() {
   const t = useT();
@@ -67,6 +68,22 @@ export function ActionBar() {
   const [branchMenuOpen, setBranchMenuOpen] = useState(false);
   const [branchFilter, setBranchFilter] = useState('');
   const [busy, setBusy] = useState(false);
+  const [openWith, setOpenWith] = useState<OpenWithOption[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    openWithApi
+      .list()
+      .then((items) => {
+        if (!cancelled) setOpenWith(items.filter((item) => item.installed));
+      })
+      .catch(() => {
+        if (!cancelled) setOpenWith([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentWorktreePath]);
 
   const activeWorktree = worktrees.find((item) => item.path === currentWorktreePath);
   const mainWorktree = worktrees.find((item) => item.isMain);
@@ -370,6 +387,30 @@ export function ActionBar() {
           )}
 
           {subtitle && <span className="action-bar__subtitle">{subtitle}</span>}
+
+          {openWith.length > 0 && currentWorktreePath && (
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                items: openWith.map((item) => ({
+                  key: item.id,
+                  label: t('openWith.using', { name: item.label }),
+                })),
+                onClick: ({ key }) => {
+                  const item = openWith.find((option) => option.id === key);
+                  if (!item) return;
+                  void openWithApi.open(item, currentWorktreePath).catch((error: unknown) => {
+                    const normalized = normalizeError(error);
+                    message.error(
+                      `${normalized.message}${normalized.detail ? ` — ${normalized.detail}` : ''}`,
+                    );
+                  });
+                },
+              }}
+            >
+              <Button size="small">{t('openWith.button')} <DownOutlined /></Button>
+            </Dropdown>
+          )}
         </div>
 
         <div className="action-bar__buttons">

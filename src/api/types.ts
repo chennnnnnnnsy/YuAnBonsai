@@ -223,3 +223,16 @@ export interface ProjectEntry {
   name: string;
   lastOpenedAt: number;
 }
+
+/** 「打开目录」的候选工具。kind: terminal | app | command */
+export interface OpenWithEntry {
+  id: string;
+  label: string;
+  kind: string;
+  target: string;
+  args: string[];
+}
+
+export interface OpenWithOption extends OpenWithEntry {
+  installed: boolean;
+}

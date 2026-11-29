@@ -4,6 +4,7 @@
 mod error;
 mod git;
 mod models;
+mod open_with;
 mod projects;
 mod settings;
 
@@ -321,6 +322,30 @@ fn save_commit_detail_ratio(app: AppHandle, ratio: f64) -> AppResult<settings::A
     settings::save_commit_detail_ratio(&app, ratio)
 }
 
+#[tauri::command]
+fn get_open_with(app: AppHandle) -> AppResult<Vec<open_with::OpenWithOption>> {
+    let settings = settings::load(&app)?;
+    Ok(open_with::detect(&settings.open_with))
+}
+
+#[tauri::command]
+fn default_open_with() -> Vec<open_with::OpenWithEntry> {
+    open_with::defaults()
+}
+
+#[tauri::command]
+fn save_open_with(
+    app: AppHandle,
+    entries: Vec<open_with::OpenWithEntry>,
+) -> AppResult<settings::AppSettings> {
+    settings::save_open_with(&app, entries)
+}
+
+#[tauri::command]
+fn open_path_with(entry: open_with::OpenWithEntry, path: String) -> AppResult<()> {
+    open_with::launch(&entry, &path)
+}
+
 /// Phase 6：新建标签（message 非空即附注标签）
 #[tauri::command]
 fn create_tag(
@@ -417,6 +442,10 @@ fn main() {
             get_settings,
             save_split_ratio,
             save_commit_detail_ratio,
+            get_open_with,
+            default_open_with,
+            save_open_with,
+            open_path_with,
             rename_branch,
             create_tag,
             checkout_remote,

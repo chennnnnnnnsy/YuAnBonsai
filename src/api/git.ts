@@ -1,6 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
   AppSettings,
+  OpenWithEntry,
+  OpenWithOption,
   ConflictFile,
   BranchList,
   CommitFile,
@@ -225,6 +227,16 @@ export const operationApi = {
   resolveSide(worktreePath: string, path: string, side: 'ours' | 'theirs') {
     return invoke<void>('resolve_conflict_side', { worktreePath, path, side });
   },
+};
+
+/** 「打开目录」的工具列表与启动。 */
+export const openWithApi = {
+  list: (): Promise<OpenWithOption[]> => invoke<OpenWithOption[]>('get_open_with'),
+  defaults: (): Promise<OpenWithEntry[]> => invoke<OpenWithEntry[]>('default_open_with'),
+  save: (entries: OpenWithEntry[]): Promise<AppSettings> =>
+    invoke<AppSettings>('save_open_with', { entries }),
+  open: (entry: OpenWithEntry, path: string): Promise<void> =>
+    invoke<void>('open_path_with', { entry, path }),
 };
 
 /** Phase 7：应用级设置。 */

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use crate::error::{AppError, AppResult};
+use crate::open_with::{self, OpenWithEntry};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -19,6 +20,9 @@ pub struct AppSettings {
     /// 提交详情浮层高度占右栏的比例，0.2 ~ 0.85，默认 0.7
     #[serde(default = "default_commit_detail_ratio")]
     pub commit_detail_ratio: f64,
+    /// 「打开目录」的候选工具，默认给出系统终端 / VSCode / Zed / Cursor
+    #[serde(default = "default_open_with")]
+    pub open_with: Vec<OpenWithEntry>,
 }
 
 fn default_split_ratio() -> f64 {
@@ -29,11 +33,16 @@ fn default_commit_detail_ratio() -> f64 {
     0.7
 }
 
+fn default_open_with() -> Vec<OpenWithEntry> {
+    open_with::defaults()
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
             split_ratio: 0.4,
             commit_detail_ratio: 0.7,
+            open_with: default_open_with(),
         }
     }
 }
@@ -53,6 +62,11 @@ fn read_file(file: &Path) -> AppSettings {
         .map(|settings| AppSettings {
             split_ratio: clamp(settings.split_ratio),
             commit_detail_ratio: clamp_detail(settings.commit_detail_ratio),
+            open_with: if settings.open_with.is_empty() {
+                default_open_with()
+            } else {
+                settings.open_with
+            },
         })
         .unwrap_or_default()
 }
@@ -97,6 +111,14 @@ pub fn save_split_ratio(app: &AppHandle, ratio: f64) -> AppResult<AppSettings> {
     Ok(settings)
 }
 
+pub fn save_open_with(app: &AppHandle, entries: Vec<OpenWithEntry>) -> AppResult<AppSettings> {
+    let file = config_file(app)?;
+    let mut settings = read_file(&file);
+    settings.open_with = entries;
+    write_file(&file, &settings)?;
+    Ok(settings)
+}
+
 pub fn save_commit_detail_ratio(app: &AppHandle, ratio: f64) -> AppResult<AppSettings> {
     let file = config_file(app)?;
     let mut settings = read_file(&file);
@@ -128,6 +150,7 @@ mod tests {
             &AppSettings {
                 split_ratio: 0.95,
                 commit_detail_ratio: 0.7,
+                open_with: default_open_with(),
             },
         )
         .expect("写入");
@@ -144,6 +167,7 @@ mod tests {
         let settings = read_file(&file);
         assert!((settings.split_ratio - 0.33).abs() < f64::EPSILON);
         assert!((settings.commit_detail_ratio - 0.7).abs() < f64::EPSILON);
+        assert_eq!(settings.open_with.len(), 4);
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -157,6 +181,7 @@ mod tests {
             &AppSettings {
                 split_ratio: 0.55,
                 commit_detail_ratio: 2.0,
+                open_with: default_open_with(),
             },
         )
         .expect("写入");

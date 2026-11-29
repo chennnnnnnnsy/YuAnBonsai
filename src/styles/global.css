@@ -2608,3 +2608,21 @@ body.detail-resizing {
   align-self: flex-end;
   margin: 0;
 }
+
+.settings-open-with {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-open-with__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-open-with__empty {
+  color: var(--serene-text-tertiary);
+  font-size: 12px;
+  padding: 8px 0;
+}

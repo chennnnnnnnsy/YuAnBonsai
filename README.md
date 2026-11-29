@@ -51,7 +51,7 @@ cd src-tauri && cargo test   # Rust 测试（lane 算法、porcelain 解析、�
 | --- | --- |
 | `pnpm build`（tsc --noEmit + vite build） | 通过，无类型错误 |
 | `cargo check --all-targets` | 通过，无 warning |
-| `cargo test` | 72 个测试全部通过 |
+| `cargo test` | 75 个测试全部通过 |
 | `pnpm tauri dev` | 真实仓库可打开；提交曲线（11 / 521 提交）与虚拟滚动正常；worktree 创建 / 切换 / 脏工作区拦截 / 强制删除、暂存 → 提交 → 历史刷新、贮藏（含未跟踪文件）、Fetch、`--no-ff` 合并、三栏冲突合并 + 继续、变基冲突 + 跳过、中止回滚均走通；项目 / 工作区下拉、文件状态分组操作、两栏 Diff 弹窗、三栏合并弹窗、中英切换均在 test_demo 上验证 |
 
 Rust 侧测试在系统临时目录里用真实 `git` 建仓库，覆盖：仓库读取与分支列举、worktree porcelain 解析、三种创建模式、目标目录占用、分支占用、脏工作区与主工作区保护、幽灵 worktree 清理、分支切换限制；提交图的线性 / 二分叉 / octopus / 分页 / refs / 空仓库；工作区状态分组、Diff 行号与增删计数、未跟踪文件、提交文件清单、贮藏往返与贮藏中的未跟踪文件、暂存 / 取消暂存 / 丢弃 / 提交；网络错误归类；合并与变基的操作状态、`--no-ff` 双父提交、冲突识别、三方行对齐（same / ours / theirs / both / conflict）、保存方案后 `--continue`、`--skip`、`--abort`；分支新建 / 删除（未合并保护）/ 重命名 / 轻量与附注标签 / 远程分支检出、取消暂存全部、丢弃单个与全部（含未跟踪）；以及项目管理：新建仓库并登记、非空目录拒绝、最近打开排序、移除项目（保留或删除磁盘、连带删除所有 worktree、拒绝从非主工作区删除）。
@@ -93,6 +93,8 @@ Rust 侧测试在系统临时目录里用真实 `git` 建仓库，覆盖：仓�
 | 分支名校验 | 与 `git check-ref-format --branch` 对齐（前后端同源规则），修掉了把合法名 `hotfix/2202020` 判为非法的布尔取反 bug |
 | 侧栏底部 | 折叠按钮与设置入口移到侧栏底部；去掉顶部的 BONSAIYUAN 标题行 |
 | 工作区行 | 主工作区左列固定显示 `main`，右列跟着该工作区实际检出的分支走 |
+| 打开目录 | 分支操作右侧的「打开目录」下拉，默认含系统终端 / VSCode / Zed / Cursor；启动前逐项检测安装情况，未安装的不显示，全部未安装时按钮隐藏（macOS 走 LaunchServices + PATH 双通道） |
+| 打开目录配置 | 设置里可增删改条目（名称 / 类型：终端·应用·命令 / 目标 / 参数），支持恢复默认；配置存 `settings.json` |
 
 ![Phase 7 文件状态分栏](docs/screenshots/phase7-workspace-split.jpg)
 
@@ -107,6 +109,10 @@ Rust 侧测试在系统临时目录里用真实 `git` 建仓库，覆盖：仓�
 ![Phase 7 远程分支历史](docs/screenshots/phase7-remote-history.jpg)
 
 ![Phase 7 主工作区分支选择](docs/screenshots/phase7b-branch-picker.jpg)
+
+![Phase 7 打开目录](docs/screenshots/phase7b-open-with-menu.jpg)
+
+![Phase 7 打开目录配置](docs/screenshots/phase7b-open-with-settings.jpg)
 
 ## 历史阶段
 
