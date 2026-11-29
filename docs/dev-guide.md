@@ -29,6 +29,19 @@ cargo fmt && cargo clippy --all-targets
 - 杀掉残留进程时按二进制名找，不要只杀 pnpm 包装进程：`ps -axo pid,command | grep target/debug/yuan-bonsai`。
 - Rust 依赖写 `~/.cargo`。在沙箱/受限环境里跑 cargo 会静默卡住，报 `Operation not permitted (os error 1)`；用完整权限或先配好国内镜像（`~/.cargo/config.toml` 的 sparse 镜像）。
 
+## 发布 macOS 安装包
+
+GitHub 托管的 macOS runner 在当前账号下不可用（`macos-14` 报 configuration not supported、`macos-13` 长时间排队），所以 macOS 产物在本地用脚本发布：
+
+```bash
+scripts/release-macos.sh                 # 构建 x64 + arm64 并上传到最近一个 tag 的 Release
+scripts/release-macos.sh v0.2.0          # 指定 tag
+scripts/release-macos.sh --skip-upload   # 只构建 + 校验
+scripts/release-macos.sh --targets x64   # 只出 Intel 包
+```
+
+脚本会：装缺失的 Rust target → 分别构建两个 DMG → 挂载校验架构 / Bundle Identifier / ad-hoc 签名 → `gh release upload --clobber`。前置是 `gh auth login` 且该 tag 的 Release 已存在（由 CI 的 Linux/Windows job 创建，或手动 `gh release create`）。
+
 ## 测试策略
 
 - 所有 Git 相关测试用 `src-tauri/src/git/testkit.rs`：`Sandbox` 建系统临时目录，`Drop` 时递归删除；`init_repo()` 配好 `user.name/email` 并初始化 `main`。

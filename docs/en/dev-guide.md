@@ -29,6 +29,19 @@ cargo fmt && cargo clippy --all-targets
 - When killing leftover processes, find them by binary name; do not kill only the pnpm wrapper process: `ps -axo pid,command | grep target/debug/yuan-bonsai`.
 - Rust dependencies are written to `~/.cargo`. Running cargo in a sandbox/restricted environment hangs silently and reports `Operation not permitted (os error 1)`; use full permissions or configure a China mirror first (the sparse mirror in `~/.cargo/config.toml`).
 
+## Releasing the macOS builds
+
+GitHub-hosted macOS runners are unavailable to this account (`macos-14` reports "configuration not supported" and `macos-13` stays queued), so macOS artifacts are released locally with a script:
+
+```bash
+scripts/release-macos.sh                 # build x64 + arm64 and upload to the latest tag's release
+scripts/release-macos.sh v0.2.0          # explicit tag
+scripts/release-macos.sh --skip-upload   # build and verify only
+scripts/release-macos.sh --targets x64   # Intel only
+```
+
+The script installs any missing Rust target, builds both DMGs, mounts each one to verify architecture / bundle identifier / ad-hoc signature, then runs `gh release upload --clobber`. It requires `gh auth login` and an existing release for the tag (created by the CI Linux/Windows jobs, or manually with `gh release create`).
+
 ## Testing strategy
 
 - All Git-related tests use `src-tauri/src/git/testkit.rs`: `Sandbox` creates a system temp directory and recursively deletes it on `Drop`; `init_repo()` configures `user.name/email` and initializes `main`.
