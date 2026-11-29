@@ -8,9 +8,9 @@ A "project" = one local Git repository, identified by the **absolute path of its
 ### Persistence
 
 - Location: `appConfigDir()/projects.json`
-  - macOS: `~/Library/Application Support/com.bonsaiyuan.desktop/projects.json`
-  - Linux: `~/.config/bonsaiyuan/projects.json`
-  - Windows: `%APPDATA%\bonsaiyuan\projects.json`
+  - macOS: `~/Library/Application Support/com.yuanbonsai.desktop/projects.json`
+  - Linux: `~/.config/yuanbonsai/projects.json`
+  - Windows: `%APPDATA%\yuanbonsai\projects.json`
 - Reading/writing: `src-tauri/src/projects.rs`
   - `read_projects(file)`: returns an empty list if the file is missing or fails to parse; it never throws (so a bad file cannot hang startup).
   - `write_projects(file, projects)`: writes `projects.json.tmp` first, then renames it, avoiding a half-written file on power loss.
@@ -22,7 +22,7 @@ A "project" = one local Git repository, identified by the **absolute path of its
 `bootstrap()` in `src/stores/useProjectStore.ts`:
 
 1. `projectApi.loadProjects()` fills the list.
-2. It tries, in order: `localStorage['bonsaiyuan:last-project']` → the first item in the list.
+2. It tries, in order: `localStorage['yuanbonsai:last-project']` → the first item in the list.
 3. It calls `openProject(path, { silent: true })`; on failure it **shows no error**, clears the localStorage key, and returns to the welcome page.
 4. On success it selects the current branch by default:
    - has a branch → `useNavStore.select({ type: 'LOCAL_BRANCH', name })` + `setMainView('FILE_LIST')`

@@ -1,4 +1,4 @@
-/* BonsaiYuAn 全局壳层样式。
+/* YuAnBonsai 全局壳层样式。
    业务组件的细节样式一律交给 Antd token，这里只负责「应用外壳」的三段式布局。 */
 
 :root {

@@ -4,7 +4,7 @@ import { messages } from '@/i18n/messages';
 
 export type Locale = 'zh' | 'en';
 
-const LOCALE_KEY = 'bonsaiyuan:locale';
+const LOCALE_KEY = 'yuanbonsai:locale';
 
 function detectLocale(): Locale {
   try {

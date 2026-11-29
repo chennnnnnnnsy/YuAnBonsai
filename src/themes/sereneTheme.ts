@@ -2,7 +2,7 @@ import { theme as antdTheme } from 'antd';
 import type { ThemeConfig } from 'antd';
 
 /**
- * Serene —— BonsaiYuAn 的基础主题。
+ * Serene —— YuAnBonsai 的基础主题。
  *
  * 设计基调：暖白纸感底色 + 低饱和鼠尾草绿主色，长时间盯 DAG 曲线不刺眼。
  * 所有颜色集中在这里定义，组件层只消费 token，禁止在业务代码里散落十六进制色值。

@@ -509,7 +509,7 @@ mod tests {
         fn new() -> Self {
             let id = COUNTER.fetch_add(1, Ordering::SeqCst);
             let root = std::env::temp_dir().join(format!(
-                "bonsaiyuan-worktree-{}-{id}",
+                "yuanbonsai-worktree-{}-{id}",
                 std::process::id()
             ));
             fs::create_dir_all(&root).expect("创建沙箱目录");
@@ -518,8 +518,8 @@ mod tests {
 
             let fixture = Self { root, repo };
             fixture.git(&fixture.repo, &["init", "-b", "main"]);
-            fixture.git(&fixture.repo, &["config", "user.email", "test@bonsaiyuan.dev"]);
-            fixture.git(&fixture.repo, &["config", "user.name", "BonsaiYuAn Test"]);
+            fixture.git(&fixture.repo, &["config", "user.email", "test@yuanbonsai.dev"]);
+            fixture.git(&fixture.repo, &["config", "user.name", "YuAnBonsai Test"]);
             fs::write(fixture.repo.join("README.md"), "# demo\n").expect("写 README");
             fixture.git(&fixture.repo, &["add", "README.md"]);
             fixture.git(&fixture.repo, &["commit", "-m", "chore: init"]);

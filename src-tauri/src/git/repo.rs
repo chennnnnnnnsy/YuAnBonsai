@@ -150,7 +150,7 @@ mod tests {
         fn new() -> Self {
             let id = COUNTER.fetch_add(1, Ordering::SeqCst);
             let root = std::env::temp_dir()
-                .join(format!("bonsaiyuan-test-{}-{id}", std::process::id()));
+                .join(format!("yuanbonsai-test-{}-{id}", std::process::id()));
             fs::create_dir_all(&root).expect("创建临时目录");
             Self { root }
         }
@@ -187,8 +187,8 @@ mod tests {
         let repo = sandbox.path().join("demo-repo");
         fs::create_dir_all(&repo).expect("创建仓库目录");
         sandbox.git(&repo, &["init", "-b", "main"]);
-        sandbox.git(&repo, &["config", "user.email", "test@bonsaiyuan.dev"]);
-        sandbox.git(&repo, &["config", "user.name", "BonsaiYuAn Test"]);
+        sandbox.git(&repo, &["config", "user.email", "test@yuanbonsai.dev"]);
+        sandbox.git(&repo, &["config", "user.name", "YuAnBonsai Test"]);
         fs::write(repo.join("README.md"), "# demo\n").expect("写文件");
         sandbox.git(&repo, &["add", "README.md"]);
         sandbox.git(&repo, &["commit", "-m", "chore: init"]);

@@ -11,8 +11,8 @@ use crate::models::ProjectEntry;
 /// 项目列表持久化在系统配置目录：`<appConfigDir>/projects.json`。
 ///
 /// 由 Tauri 的 `app_config_dir()` 按平台给出标准位置
-/// （macOS `~/Library/Application Support/com.bonsaiyuan.desktop`、
-/// Linux `~/.config/bonsaiyuan`、Windows `%APPDATA%\bonsaiyuan`）。
+/// （macOS `~/Library/Application Support/com.yuanbonsai.desktop`、
+/// Linux `~/.config/yuanbonsai`、Windows `%APPDATA%\yuanbonsai`）。
 const FILE_NAME: &str = "projects.json";
 
 fn config_file(app: &AppHandle) -> AppResult<PathBuf> {

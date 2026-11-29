@@ -1,8 +1,8 @@
 [package]
-name = "yuan-bonsai"
+name = "yuanbonsai"
 version = "0.1.0"
-description = "BonsaiYuAn — 跨平台 Git 桌面客户端"
-authors = ["BonsaiYuAn"]
+description = "YuAnBonsai — 跨平台 Git 桌面客户端"
+authors = ["YuAnBonsai"]
 edition = "2021"
 rust-version = "1.77"
 

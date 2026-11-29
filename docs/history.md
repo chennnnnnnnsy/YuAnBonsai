@@ -1,6 +1,6 @@
 # 开发历史与阶段能力
 
-这份文档记录 BonsaiYuAn 从 Phase 1 到 0.1.0 的能力演进，用于回答「某个功能是哪一阶段做的」「为什么当时这样设计」。当前版本的能力与用法请看根目录 [README](../README.md)。
+这份文档记录 YuAnBonsai 从 Phase 1 到 0.1.0 的能力演进，用于回答「某个功能是哪一阶段做的」「为什么当时这样设计」。当前版本的能力与用法请看根目录 [README](../README.md)。
 
 ## 阶段总览
 
@@ -20,7 +20,7 @@
 | 能力 | 说明 |
 | --- | --- |
 | 项目 / 工作区分离 | 顶栏两个下拉：项目（导入、新建、克隆、最近列表、移除并可选删磁盘）、工作区（切换、新建、管理）；顶栏不再放分支 |
-| 项目配置持久化 | `app_config_dir()/projects.json`（macOS `~/Library/Application Support/com.bonsaiyuan.desktop/`），原子写入、按最近打开排序，启动静默恢复 |
+| 项目配置持久化 | `app_config_dir()/projects.json`（macOS `~/Library/Application Support/com.yuanbonsai.desktop/`），原子写入、按最近打开排序，启动静默恢复 |
 | 文件状态重构 | Tab 置顶且「文件状态」在前；默认跟随所选分支；冲突 / 已暂存 / 未暂存三组，组头带 Unstage All、Stage All、Discard All，行尾图标分别为暂存 / 取消暂存 / Diff |
 | 整文件弹窗 | 未暂存与已暂存文件可开两栏 Diff 弹窗（左旧右新、行号对齐、未跟踪文件全文新增）；冲突文件开三栏合并弹窗 |
 | 提交栏内嵌 | 提交信息、Commit、Stash 移入文件状态顶部；冲突时右侧直接给继续 / 跳过 / 中止 |

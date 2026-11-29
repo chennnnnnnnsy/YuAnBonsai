@@ -39,7 +39,7 @@ impl Sandbox {
         fs::create_dir_all(&repo).expect("创建仓库目录失败");
         git(&repo, &["init", "-q", "-b", "main"]);
         git(&repo, &["config", "user.name", "Bonsai Test"]);
-        git(&repo, &["config", "user.email", "test@bonsaiyuan.local"]);
+        git(&repo, &["config", "user.email", "test@yuanbonsai.local"]);
         repo
     }
 

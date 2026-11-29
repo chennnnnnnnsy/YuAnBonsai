@@ -9,7 +9,7 @@ import type {
   WorktreeInfo,
 } from '@/api/types';
 
-const LAST_REPO_KEY = 'bonsaiyuan:last-repo-path';
+const LAST_REPO_KEY = 'yuanbonsai:last-repo-path';
 
 const EMPTY_BRANCHES: BranchList = { local: [], remote: [], tags: [] };
 

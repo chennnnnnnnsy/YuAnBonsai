@@ -1,6 +1,6 @@
 # Development history
 
-This file records how BonsaiYuAn grew from Phase 1 to 0.1.0 — what landed when, and why some decisions were made. For current capabilities and usage, see the root [README](../../README.en.md).
+This file records how YuAnBonsai grew from Phase 1 to 0.1.0 — what landed when, and why some decisions were made. For current capabilities and usage, see the root [README](../../README.en.md).
 
 ## Phase overview
 

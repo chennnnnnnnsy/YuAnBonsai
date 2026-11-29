@@ -7,7 +7,7 @@ import type { Locale } from '@/i18n';
  */
 export const messages: Record<Locale, Record<string, string>> = {
   zh: {
-    'app.title': 'BonsaiYuAn',
+    'app.title': 'YuAnBonsai',
     'app.tagline': '跨平台 Git 桌面客户端 · 彩色提交曲线 · 多工作区（Worktree）并行开发',
     'app.loading': '正在加载…',
     'app.welcome': '尚未打开项目。',
@@ -264,7 +264,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     'settings.title': '设置',
     'settings.language': '语言 / Language',
     'settings.about': '关于',
-    'settings.aboutBody': 'BonsaiYuAn 是一个本地优先的 Git 桌面客户端：读操作用 git2，写操作调用系统 Git CLI。',
+    'settings.aboutBody': 'YuAnBonsai 是一个本地优先的 Git 桌面客户端：读操作用 git2，写操作调用系统 Git CLI。',
     'settings.version': '版本',
     'settings.phase': '当前进度',
     'settings.phaseBody': 'Phase 7：项目/工作区模型、分栏预览、分支管理、「打开目录」工具与外置编辑器',
@@ -318,7 +318,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     'workspace.dragHint': '拖动调整宽度',
     'stash.files': '文件改动',
     'stash.previewEmpty': '选中文件查看改动',
-    'app.name': 'BonsaiYuAn',
+    'app.name': 'YuAnBonsai',
     'app.manageWorktrees': '管理工作区',
     'app.splitMemoryFailed': '分栏比例保存失败',
     'error.detail': '查看详情',
@@ -352,7 +352,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     'merge.pendingRow': '未解决 · 选择左侧或右侧的行',
   },
   en: {
-    'app.title': 'BonsaiYuAn',
+    'app.title': 'YuAnBonsai',
     'app.tagline': 'Cross-platform Git client · colored commit graph · parallel worktrees',
     'app.loading': 'Loading…',
     'app.welcome': 'No project open yet.',
@@ -609,7 +609,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     'settings.title': 'Settings',
     'settings.language': 'Language',
     'settings.about': 'About',
-    'settings.aboutBody': 'BonsaiYuAn is a local-first Git client: reads use git2, writes shell out to the system Git CLI.',
+    'settings.aboutBody': 'YuAnBonsai is a local-first Git client: reads use git2, writes shell out to the system Git CLI.',
     'settings.version': 'Version',
     'settings.phase': 'Status',
     'settings.phaseBody': 'Phase 7: projects, worktrees, split preview, branch management and external editors',
@@ -691,7 +691,7 @@ export const messages: Record<Locale, Record<string, string>> = {
     'workspace.dragHint': 'Drag to resize',
     'stash.files': 'Changed files',
     'stash.previewEmpty': 'Select a file to inspect it',
-    'app.name': 'BonsaiYuAn',
+    'app.name': 'YuAnBonsai',
     'app.manageWorktrees': 'Manage worktrees',
     'app.splitMemoryFailed': 'Failed to save split ratio',
     'error.detail': 'Show details',

@@ -26,7 +26,7 @@ cargo fmt && cargo clippy --all-targets
 ```
 
 - The Vite port is fixed at 1420 (`strictPort`). Confirm it is free before starting: `lsof -nP -iTCP:1420 -sTCP:LISTEN`.
-- When killing leftover processes, find them by binary name; do not kill only the pnpm wrapper process: `ps -axo pid,command | grep target/debug/yuan-bonsai`.
+- When killing leftover processes, find them by binary name; do not kill only the pnpm wrapper process: `ps -axo pid,command | grep target/debug/yuanbonsai`.
 - Rust dependencies are written to `~/.cargo`. Running cargo in a sandbox/restricted environment hangs silently and reports `Operation not permitted (os error 1)`; use full permissions or configure a China mirror first (the sparse mirror in `~/.cargo/config.toml`).
 
 ## Releasing the macOS builds

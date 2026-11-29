@@ -1,4 +1,4 @@
-# BonsaiYuAn
+# YuAnBonsai
 
 A cross-platform Git desktop client that treats **worktrees as first-class citizens**.
 Built with Tauri 2 + Rust + React 18 + Antd 6: a colored commit graph, per-branch working directories, and "switching branches" reduced to one choice in the top bar.
@@ -11,7 +11,7 @@ Built with Tauri 2 + Rust + React 18 + Antd 6: a colored commit graph, per-branc
 
 ## Overview
 
-With several branches in flight, a traditional client makes you stash, switch, and stash-pop. BonsaiYuAn uses a different model: **one project = one main worktree + N additional worktrees**, each with its own directory and bound branch. Switching branches means switching windows.
+With several branches in flight, a traditional client makes you stash, switch, and stash-pop. YuAnBonsai uses a different model: **one project = one main worktree + N additional worktrees**, each with its own directory and bound branch. Switching branches means switching windows.
 
 ### Highlights
 
@@ -46,12 +46,12 @@ Grab the bundle for your platform from [Releases](https://github.com/chennnnnnnn
 
 | Platform | Asset |
 | --- | --- |
-| macOS Intel | [`BonsaiYuAn_0.1.0_x64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/BonsaiYuAn_0.1.0_x64.dmg) |
-| macOS Apple Silicon | [`BonsaiYuAn_0.1.0_aarch64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/BonsaiYuAn_0.1.0_aarch64.dmg) |
-| Windows x64 | [`BonsaiYuAn_0.1.0_x64-setup.exe`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/BonsaiYuAn_0.1.0_x64-setup.exe) (recommended) or [`BonsaiYuAn_0.1.0_x64_en-US.msi`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/BonsaiYuAn_0.1.0_x64_en-US.msi) |
-| Linux x64 | [`BonsaiYuAn_0.1.0_amd64.deb`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/BonsaiYuAn_0.1.0_amd64.deb) or [`BonsaiYuAn_0.1.0_amd64.AppImage`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/BonsaiYuAn_0.1.0_amd64.AppImage) |
+| macOS Intel | [`YuAnBonsai_0.1.0_x64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_x64.dmg) |
+| macOS Apple Silicon | [`YuAnBonsai_0.1.0_aarch64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_aarch64.dmg) |
+| Windows x64 | [`YuAnBonsai_0.1.0_x64-setup.exe`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_x64-setup.exe) (recommended) or [`YuAnBonsai_0.1.0_x64_en-US.msi`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_x64_en-US.msi) |
+| Linux x64 | [`YuAnBonsai_0.1.0_amd64.deb`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_amd64.deb) or [`YuAnBonsai_0.1.0_amd64.AppImage`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_amd64.AppImage) |
 
-> Bundles are **not code-signed or notarized**. On macOS, right-click → Open the first time (or run `xattr -dr com.apple.quarantine /Applications/BonsaiYuAn.app`); on Windows, SmartScreen may ask you to confirm.
+> Bundles are **not code-signed or notarized**. On macOS, right-click → Open the first time (or run `xattr -dr com.apple.quarantine /Applications/YuAnBonsai.app`); on Windows, SmartScreen may ask you to confirm.
 
 ### Build from source
 
@@ -69,7 +69,7 @@ Maintainers publish macOS builds with `scripts/release-macos.sh` (builds both In
 
 ### First launch
 
-The app writes two files to the system config directory (on macOS `~/Library/Application Support/com.bonsaiyuan.desktop/`):
+The app writes two files to the system config directory (on macOS `~/Library/Application Support/com.yuanbonsai.desktop/`):
 
 - `projects.json` — recently opened projects, restored silently on startup;
 - `settings.json` — split ratio, commit-detail height, and the "open directory" tool list.
@@ -118,7 +118,7 @@ Deleting them resets the app to defaults.
 ## FAQ
 
 **macOS says the app cannot be verified.**
-The bundle is not notarized. Right-click the app → Open, or run `xattr -dr com.apple.quarantine /Applications/BonsaiYuAn.app`.
+The bundle is not notarized. Right-click the app → Open, or run `xattr -dr com.apple.quarantine /Applications/YuAnBonsai.app`.
 
 **`Error: Port 1420 is already in use`**
 A previous `pnpm tauri dev` left Vite running. Find it with `lsof -nP -iTCP:1420 -sTCP:LISTEN`, stop it, and relaunch.

@@ -308,12 +308,12 @@ mod tests {
         fn new() -> Self {
             let id = COUNTER.fetch_add(1, Ordering::SeqCst);
             let dir = std::env::temp_dir()
-                .join(format!("bonsaiyuan-graph-{}-{id}", std::process::id()));
+                .join(format!("yuanbonsai-graph-{}-{id}", std::process::id()));
             fs::create_dir_all(&dir).expect("创建临时目录");
             let fixture = Self { dir };
             fixture.git(&["init", "-b", "main"]);
-            fixture.git(&["config", "user.email", "test@bonsaiyuan.dev"]);
-            fixture.git(&["config", "user.name", "BonsaiYuAn Test"]);
+            fixture.git(&["config", "user.email", "test@yuanbonsai.dev"]);
+            fixture.git(&["config", "user.name", "YuAnBonsai Test"]);
             fixture
         }
 

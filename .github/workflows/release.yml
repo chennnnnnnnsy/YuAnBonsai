@@ -93,12 +93,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: BonsaiYuAn ${{ github.ref_name }}
+          releaseName: YuAnBonsai ${{ github.ref_name }}
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
           releaseBody: |
-            BonsaiYuAn —— 跨平台 Git 桌面客户端（Tauri 2 + React + Rust），以 Worktree 为一等公民。
+            YuAnBonsai —— 跨平台 Git 桌面客户端（Tauri 2 + React + Rust），以 Worktree 为一等公民。
 
             ### 下载
             - macOS（Intel / Apple Silicon）：`.dmg`
@@ -112,7 +112,7 @@ jobs:
 
             ---
 
-            BonsaiYuAn — a cross-platform Git desktop client (Tauri 2 + React + Rust) built around worktrees.
+            YuAnBonsai — a cross-platform Git desktop client (Tauri 2 + React + Rust) built around worktrees.
 
             ### Downloads
             - macOS (Intel / Apple Silicon): `.dmg`

@@ -8,9 +8,9 @@
 ### 持久化
 
 - 位置：`appConfigDir()/projects.json`
-  - macOS：`~/Library/Application Support/com.bonsaiyuan.desktop/projects.json`
-  - Linux：`~/.config/bonsaiyuan/projects.json`
-  - Windows：`%APPDATA%\bonsaiyuan\projects.json`
+  - macOS：`~/Library/Application Support/com.yuanbonsai.desktop/projects.json`
+  - Linux：`~/.config/yuanbonsai/projects.json`
+  - Windows：`%APPDATA%\yuanbonsai\projects.json`
 - 读写：`src-tauri/src/projects.rs`
   - `read_projects(file)`：文件缺失或解析失败返回空列表，不抛错（避免坏文件卡死启动）。
   - `write_projects(file, projects)`：先写 `projects.json.tmp` 再 rename，避免写一半断电。
@@ -22,7 +22,7 @@
 `src/stores/useProjectStore.ts` 的 `bootstrap()`：
 
 1. `projectApi.loadProjects()` 填充列表。
-2. 依次尝试：`localStorage['bonsaiyuan:last-project']` → 列表第一项。
+2. 依次尝试：`localStorage['yuanbonsai:last-project']` → 列表第一项。
 3. 调用 `openProject(path, { silent: true })`，失败**不弹错**、清掉 localStorage 键，回到欢迎页。
 4. 成功后默认选中当前分支：
    - 有分支 → `useNavStore.select({ type: 'LOCAL_BRANCH', name })` + `setMainView('FILE_LIST')`

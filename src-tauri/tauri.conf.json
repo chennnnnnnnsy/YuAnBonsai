@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "BonsaiYuAn",
+  "productName": "YuAnBonsai",
   "version": "0.1.0",
-  "identifier": "com.bonsaiyuan.desktop",
+  "identifier": "com.yuanbonsai.desktop",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "BonsaiYuAn",
+        "title": "YuAnBonsai",
         "width": 1280,
         "height": 820,
         "minWidth": 1080,
@@ -31,7 +31,7 @@
     "targets": "all",
     "category": "DeveloperTool",
     "shortDescription": "跨平台 Git 桌面客户端",
-    "longDescription": "BonsaiYuAn 是一款基于 Tauri 2 + Rust 的 Git 桌面客户端，提供彩色提交曲线与 Worktree 管理。",
+    "longDescription": "YuAnBonsai 是一款基于 Tauri 2 + Rust 的 Git 桌面客户端，提供彩色提交曲线与 Worktree 管理。",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

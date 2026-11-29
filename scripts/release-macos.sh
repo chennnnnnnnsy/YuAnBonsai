@@ -102,7 +102,7 @@ verify_dmg() {
 # $1 target 三元组；$2 展示名；$3 文件名后缀（x64 / aarch64）
 build_one() {
   local target="$1" label="$2" suffix="$3"
-  local dmg="src-tauri/target/$target/release/bundle/dmg/BonsaiYuAn_${VERSION}_${suffix}.dmg"
+  local dmg="src-tauri/target/$target/release/bundle/dmg/YuAnBonsai_${VERSION}_${suffix}.dmg"
 
   log ""
   log "━━━ 构建 ${label}（${target}）━━━"

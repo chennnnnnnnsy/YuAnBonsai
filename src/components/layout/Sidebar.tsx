@@ -27,7 +27,7 @@ import { CreateWorktreeModal } from '@/components/worktree/CreateWorktreeModal';
 import { SettingsModal } from '@/components/layout/SettingsModal';
 import type { WorktreeInfo } from '@/api/types';
 
-const COLLAPSE_KEY = 'bonsaiyuan:sidebar-collapsed';
+const COLLAPSE_KEY = 'yuanbonsai:sidebar-collapsed';
 
 interface SectionProps {
   icon: ReactNode;

@@ -1,4 +1,4 @@
-# BonsaiYuAn
+# YuAnBonsai
 
 跨平台 Git 桌面客户端，以 **Worktree 为一等公民**。
 用 Tauri 2 + Rust + React 18 + Antd 6 构建：彩色提交曲线、按分支隔离的工作区、把「切分支」变成窗口顶部的一次选择。
@@ -11,7 +11,7 @@
 
 ## 概述
 
-多分支并行开发时，传统客户端让你反复 `stash` → 切分支 → `stash pop`。BonsaiYuAn 换了个模型：**一个项目 = 一个主工作区 + N 个附加工作区**，每个工作区分到独立目录、绑定一个分支，切分支等于切窗口。
+多分支并行开发时，传统客户端让你反复 `stash` → 切分支 → `stash pop`。YuAnBonsai 换了个模型：**一个项目 = 一个主工作区 + N 个附加工作区**，每个工作区分到独立目录、绑定一个分支，切分支等于切窗口。
 
 ### 核心能力
 
@@ -46,12 +46,12 @@
 
 | 平台 | 产物 |
 | --- | --- |
-| macOS Intel | [`BonsaiYuAn_0.1.0_x64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/BonsaiYuAn_0.1.0_x64.dmg) |
-| macOS Apple Silicon | [`BonsaiYuAn_0.1.0_aarch64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/BonsaiYuAn_0.1.0_aarch64.dmg) |
-| Windows x64 | [`BonsaiYuAn_0.1.0_x64-setup.exe`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/BonsaiYuAn_0.1.0_x64-setup.exe)（推荐）或 [`BonsaiYuAn_0.1.0_x64_en-US.msi`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/BonsaiYuAn_0.1.0_x64_en-US.msi) |
-| Linux x64 | [`BonsaiYuAn_0.1.0_amd64.deb`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/BonsaiYuAn_0.1.0_amd64.deb) 或 [`BonsaiYuAn_0.1.0_amd64.AppImage`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/BonsaiYuAn_0.1.0_amd64.AppImage) |
+| macOS Intel | [`YuAnBonsai_0.1.0_x64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_x64.dmg) |
+| macOS Apple Silicon | [`YuAnBonsai_0.1.0_aarch64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_aarch64.dmg) |
+| Windows x64 | [`YuAnBonsai_0.1.0_x64-setup.exe`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_x64-setup.exe)（推荐）或 [`YuAnBonsai_0.1.0_x64_en-US.msi`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_x64_en-US.msi) |
+| Linux x64 | [`YuAnBonsai_0.1.0_amd64.deb`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_amd64.deb) 或 [`YuAnBonsai_0.1.0_amd64.AppImage`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_amd64.AppImage) |
 
-> 安装包**未做代码签名与公证**：macOS 首次打开请右键 → 打开（或 `xattr -dr com.apple.quarantine /Applications/BonsaiYuAn.app`）；Windows 可能提示 SmartScreen，选择「更多信息 → 仍要运行」。
+> 安装包**未做代码签名与公证**：macOS 首次打开请右键 → 打开（或 `xattr -dr com.apple.quarantine /Applications/YuAnBonsai.app`）；Windows 可能提示 SmartScreen，选择「更多信息 → 仍要运行」。
 
 ### 从源码构建
 
@@ -69,7 +69,7 @@ pnpm tauri build    # 打包本平台安装包
 
 ### 首次启动
 
-应用会在系统配置目录写入两份文件（macOS 为 `~/Library/Application Support/com.bonsaiyuan.desktop/`）：
+应用会在系统配置目录写入两份文件（macOS 为 `~/Library/Application Support/com.yuanbonsai.desktop/`）：
 
 - `projects.json`：最近打开的项目，启动时静默恢复；
 - `settings.json`：分栏比例、详情浮层高度、「打开目录」工具列表。
@@ -118,7 +118,7 @@ pnpm tauri build    # 打包本平台安装包
 ## 常见问题
 
 **macOS 提示「无法验证开发者」**
-未公证导致。右键应用 → 打开；或执行 `xattr -dr com.apple.quarantine /Applications/BonsaiYuAn.app`。
+未公证导致。右键应用 → 打开；或执行 `xattr -dr com.apple.quarantine /Applications/YuAnBonsai.app`。
 
 **`Error: Port 1420 is already in use`**
 上一次 `pnpm tauri dev` 的 Vite 没退干净。`lsof -nP -iTCP:1420 -sTCP:LISTEN` 找到 PID 后结束，再启动。

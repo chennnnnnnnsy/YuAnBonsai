@@ -6,7 +6,7 @@ import { useNavStore } from '@/stores/useNavStore';
 import { useViewStore } from '@/stores/useViewStore';
 import type { AppErrorPayload, ProjectEntry } from '@/api/types';
 
-const LAST_PROJECT_KEY = 'bonsaiyuan:last-project';
+const LAST_PROJECT_KEY = 'yuanbonsai:last-project';
 
 interface ProjectState {
   projects: ProjectEntry[];

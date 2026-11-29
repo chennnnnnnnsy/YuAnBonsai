@@ -456,5 +456,5 @@ fn main() {
             push_new_branch
         ])
         .run(tauri::generate_context!())
-        .expect("BonsaiYuAn 启动失败");
+        .expect("YuAnBonsai 启动失败");
 }

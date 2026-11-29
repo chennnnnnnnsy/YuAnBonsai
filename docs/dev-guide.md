@@ -26,7 +26,7 @@ cargo fmt && cargo clippy --all-targets
 ```
 
 - Vite 端口固定 1420（`strictPort`）。启动前确认没被占用：`lsof -nP -iTCP:1420 -sTCP:LISTEN`。
-- 杀掉残留进程时按二进制名找，不要只杀 pnpm 包装进程：`ps -axo pid,command | grep target/debug/yuan-bonsai`。
+- 杀掉残留进程时按二进制名找，不要只杀 pnpm 包装进程：`ps -axo pid,command | grep target/debug/yuanbonsai`。
 - Rust 依赖写 `~/.cargo`。在沙箱/受限环境里跑 cargo 会静默卡住，报 `Operation not permitted (os error 1)`；用完整权限或先配好国内镜像（`~/.cargo/config.toml` 的 sparse 镜像）。
 
 ## 发布 macOS 安装包
