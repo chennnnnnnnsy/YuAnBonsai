@@ -26,6 +26,8 @@ export interface WorktreeInfo {
 export interface AppSettings {
   /** 文件状态 / 贮藏视图左侧列表占比，0.2 ~ 0.7 */
   splitRatio: number;
+  /** 提交详情浮层高度占比，0.2 ~ 0.85 */
+  commitDetailRatio: number;
 }
 
 /** open_repo 的返回值。 */

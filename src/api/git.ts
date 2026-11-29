@@ -38,8 +38,13 @@ export const gitApi = {
    * 5.2 提交历史 + 车道（模块 A）。
    * offset 分页是从 HEAD 重放的，同一提交在任何一页的 laneIndex 都一致。
    */
-  getCommitGraph: (worktreePath: string, limit: number, offset: number): Promise<CommitNode[]> =>
-    invoke<CommitNode[]>('get_commit_graph', { worktreePath, limit, offset }),
+  getCommitGraph: (
+    worktreePath: string,
+    limit: number,
+    offset: number,
+    rev?: string,
+  ): Promise<CommitNode[]> =>
+    invoke<CommitNode[]>('get_commit_graph', { worktreePath, limit, offset, rev: rev ?? null }),
 
   /** 创建 worktree（写操作：系统 Git CLI） */
   createWorktree: (input: CreateWorktreeInput): Promise<WorktreeInfo> =>
@@ -227,4 +232,6 @@ export const settingsApi = {
   getSettings: (): Promise<AppSettings> => invoke<AppSettings>('get_settings'),
   saveSplitRatio: (ratio: number): Promise<AppSettings> =>
     invoke<AppSettings>('save_split_ratio', { ratio }),
+  saveCommitDetailRatio: (ratio: number): Promise<AppSettings> =>
+    invoke<AppSettings>('save_commit_detail_ratio', { ratio }),
 };

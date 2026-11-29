@@ -51,7 +51,7 @@ cd src-tauri && cargo test   # Rust 测试（lane 算法、porcelain 解析、�
 | --- | --- |
 | `pnpm build`（tsc --noEmit + vite build） | 通过，无类型错误 |
 | `cargo check --all-targets` | 通过，无 warning |
-| `cargo test` | 69 个测试全部通过 |
+| `cargo test` | 72 个测试全部通过 |
 | `pnpm tauri dev` | 真实仓库可打开；提交曲线（11 / 521 提交）与虚拟滚动正常；worktree 创建 / 切换 / 脏工作区拦截 / 强制删除、暂存 → 提交 → 历史刷新、贮藏（含未跟踪文件）、Fetch、`--no-ff` 合并、三栏冲突合并 + 继续、变基冲突 + 跳过、中止回滚均走通；项目 / 工作区下拉、文件状态分组操作、两栏 Diff 弹窗、三栏合并弹窗、中英切换均在 test_demo 上验证 |
 
 Rust 侧测试在系统临时目录里用真实 `git` 建仓库，覆盖：仓库读取与分支列举、worktree porcelain 解析、三种创建模式、目标目录占用、分支占用、脏工作区与主工作区保护、幽灵 worktree 清理、分支切换限制；提交图的线性 / 二分叉 / octopus / 分页 / refs / 空仓库；工作区状态分组、Diff 行号与增删计数、未跟踪文件、提交文件清单、贮藏往返与贮藏中的未跟踪文件、暂存 / 取消暂存 / 丢弃 / 提交；网络错误归类；合并与变基的操作状态、`--no-ff` 双父提交、冲突识别、三方行对齐（same / ours / theirs / both / conflict）、保存方案后 `--continue`、`--skip`、`--abort`；分支新建 / 删除（未合并保护）/ 重命名 / 轻量与附注标签 / 远程分支检出、取消暂存全部、丢弃单个与全部（含未跟踪）；以及项目管理：新建仓库并登记、非空目录拒绝、最近打开排序、移除项目（保留或删除磁盘、连带删除所有 worktree、拒绝从非主工作区删除）。
@@ -85,12 +85,13 @@ Rust 侧测试在系统临时目录里用真实 `git` 建仓库，覆盖：仓�
 | 顶栏精简 | 去掉工作区下拉；按钮顺序 `Fetch → Pull → Push → 管理分支 → 管理工作区` |
 | 管理分支 | 弹窗列出全部本地分支：多选批量删除、行内 Rename / Delete、新建分支；主工作区当前分支不可删，绑定了其他工作区的分支删除时连带删除该工作区 |
 | 管理分支弹窗的新建 | 起点默认当前 HEAD，可选本地分支、远程分支或标签 |
-| 右栏分支行 | 分支行固定最顶部：只显示分支名；主工作区可下拉搜索并切换（选项仅未绑定工作区的分支），其余工作区只读 |
-| 其他操作 | Merge、Rebase、Rename、Delete 收进「其他操作」；Merge / Rebase 均为弹窗（Merge 来源含远程、Rebase 上游默认 `origin/<分支>` 否则 main，并保留红字警告） |
+| 右栏分支行 | 分支行固定最顶部：分支名即主工作区的可搜索下拉（选项仅未绑定工作区的分支），其余工作区只读；「文件状态 / 提交历史」并到同一行最右，非本地分支时隐藏 |
+| 分支操作 | Merge、Rebase、Rename、Delete 收进「分支操作」下拉，紧跟分支名；Merge / Rebase 均为弹窗（Merge 来源含远程、Rebase 上游默认 `origin/<分支>` 否则 main，并保留红字警告） |
 | 文件状态分栏 | 左列表右预览，40/60 可拖拽，比例写入 `app_config_dir()/settings.json`；点行看单栏 Diff，点行尾按钮开两栏对比弹窗 |
 | 贮藏视图 | 与文件状态一致的左列表右预览；副标题展示 `On main: … · 时间`，行尾按钮开两栏对比 |
-| 提交历史 | 列表顶部对齐（车道自 8px 起）；选中提交后详情固定底部（最高 42%、内部滚动），元信息为「作者 · 时间 · 相对时间 · 短 hash」，不再单列 PARENT |
+| 提交历史 | 列表顶部对齐（车道自 8px 起）且可滚动；选中提交后详情以浮层盖在列表底部，默认 70%、可拖拽调高，高度写入 `settings.json`；远程分支与标签展示各自引用的历史；元信息为「作者 · 时间 · 相对时间 · 短 hash」，不再单列 PARENT |
 | 分支名校验 | 与 `git check-ref-format --branch` 对齐（前后端同源规则），修掉了把合法名 `hotfix/2202020` 判为非法的布尔取反 bug |
+| 侧栏底部 | 折叠按钮与设置入口移到侧栏底部；主工作区行的分支列固定显示 `main` |
 
 ![Phase 7 文件状态分栏](docs/screenshots/phase7-workspace-split.jpg)
 
@@ -99,6 +100,10 @@ Rust 侧测试在系统临时目录里用真实 `git` 建仓库，覆盖：仓�
 ![Phase 7 合并弹窗与折叠侧栏](docs/screenshots/phase7-merge-modal.jpg)
 
 ![Phase 7 管理分支](docs/screenshots/phase7-branch-manager.jpg)
+
+![Phase 7 分支行与浮层详情](docs/screenshots/phase7-detail-overlay.jpg)
+
+![Phase 7 远程分支历史](docs/screenshots/phase7-remote-history.jpg)
 
 ## 历史阶段
 

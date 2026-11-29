@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Empty, Spin } from 'antd';
 import { LOAD_MORE_THRESHOLD, useCommitGraph } from '@/hooks/useCommitGraph';
 import { useViewStore } from '@/stores/useViewStore';
 import { useT } from '@/i18n';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
+import { useLayoutStore } from '@/stores/useLayoutStore';
 import { graphGeometry } from '@/themes/sereneTheme';
 import { CommitRow } from './CommitRow';
 import { CommitDetail } from './CommitDetail';
@@ -19,13 +20,42 @@ const MIN_LANES = 4;
  * 性能红线：这里只有 @tanstack/react-virtual 渲染的可见行，每行一个单行 SVG；
  * 不使用 Table，也不做任何全量 DOM 循环。
  */
-export function CommitGraph({ worktreePath }: { worktreePath: string }) {
+export function CommitGraph({ worktreePath, rev }: { worktreePath: string; rev?: string }) {
   const t = useT();
   const revision = useWorkspaceStore((state) => state.revision);
-  const { commits, loading, hasMore, error, loadMore } = useCommitGraph(worktreePath, revision);
+  const { commits, loading, hasMore, error, loadMore } = useCommitGraph(worktreePath, revision, rev);
   const selectedCommit = useViewStore((state) => state.selectedCommit);
   const selectCommit = useViewStore((state) => state.selectCommit);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const detailRatio = useLayoutStore((state) => state.detailRatio);
+  const setDetailRatio = useLayoutStore((state) => state.setDetailRatio);
+  const persistDetail = useLayoutStore((state) => state.persistDetail);
+  const resizing = useRef(false);
+
+  const stopResize = useCallback(() => {
+    if (!resizing.current) return;
+    resizing.current = false;
+    document.body.classList.remove('detail-resizing');
+    void persistDetail();
+  }, [persistDetail]);
+
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      if (!resizing.current) return;
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect || rect.height <= 0) return;
+      setDetailRatio((rect.bottom - event.clientY) / rect.height);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', stopResize);
+    window.addEventListener('pointercancel', stopResize);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', stopResize);
+      window.removeEventListener('pointercancel', stopResize);
+    };
+  }, [setDetailRatio, stopResize]);
 
   const virtualizer = useVirtualizer({
     count: commits.length,
@@ -98,7 +128,7 @@ export function CommitGraph({ worktreePath }: { worktreePath: string }) {
     : null;
 
   return (
-    <div className="commit-graph">
+    <div className="commit-graph" ref={containerRef}>
       <div className="commit-graph__list" ref={scrollRef}>
         <div className="commit-graph__canvas" style={{ height: virtualizer.getTotalSize() }}>
           {virtualItems.map((item) => {
@@ -136,11 +166,26 @@ export function CommitGraph({ worktreePath }: { worktreePath: string }) {
       </div>
 
       {selected && (
-        <CommitDetail
-          commit={selected}
-          worktreePath={worktreePath}
-          onClose={() => selectCommit(null)}
-        />
+        <div
+          className="commit-detail-overlay"
+          style={{ height: `${(detailRatio * 100).toFixed(2)}%` }}
+        >
+          <div
+            className="commit-detail-overlay__resizer"
+            role="separator"
+            aria-orientation="horizontal"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              resizing.current = true;
+              document.body.classList.add('detail-resizing');
+            }}
+          />
+          <CommitDetail
+            commit={selected}
+            worktreePath={worktreePath}
+            onClose={() => selectCommit(null)}
+          />
+        </div>
       )}
     </div>
   );

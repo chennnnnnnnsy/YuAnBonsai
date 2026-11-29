@@ -1,7 +1,7 @@
 //! 应用级设置（跨仓库共享），落在 Tauri 的 appConfigDir 下：settings.json。
 //!
-//! 目前只有文件状态 / 贮藏视图的左右分栏比例；后续有全局开关也放这里，
-//! 避免再散落 localStorage。
+//! 目前保存文件状态 / 贮藏视图的左右分栏比例，以及提交详情的浮层高度；
+//! 后续有全局开关也放这里，避免再散落 localStorage。
 
 use std::path::{Path, PathBuf};
 
@@ -14,12 +14,27 @@ use crate::error::{AppError, AppResult};
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
     /// 左侧文件列表占比，0.2 ~ 0.7，默认 0.4
+    #[serde(default = "default_split_ratio")]
     pub split_ratio: f64,
+    /// 提交详情浮层高度占右栏的比例，0.2 ~ 0.85，默认 0.7
+    #[serde(default = "default_commit_detail_ratio")]
+    pub commit_detail_ratio: f64,
+}
+
+fn default_split_ratio() -> f64 {
+    0.4
+}
+
+fn default_commit_detail_ratio() -> f64 {
+    0.7
 }
 
 impl Default for AppSettings {
     fn default() -> Self {
-        Self { split_ratio: 0.4 }
+        Self {
+            split_ratio: 0.4,
+            commit_detail_ratio: 0.7,
+        }
     }
 }
 
@@ -37,6 +52,7 @@ fn read_file(file: &Path) -> AppSettings {
         .and_then(|text| serde_json::from_str::<AppSettings>(&text).ok())
         .map(|settings| AppSettings {
             split_ratio: clamp(settings.split_ratio),
+            commit_detail_ratio: clamp_detail(settings.commit_detail_ratio),
         })
         .unwrap_or_default()
 }
@@ -61,15 +77,30 @@ fn clamp(value: f64) -> f64 {
     }
 }
 
+fn clamp_detail(value: f64) -> f64 {
+    if value.is_finite() {
+        value.clamp(0.2, 0.85)
+    } else {
+        0.7
+    }
+}
+
 pub fn load(app: &AppHandle) -> AppResult<AppSettings> {
     Ok(read_file(&config_file(app)?))
 }
 
 pub fn save_split_ratio(app: &AppHandle, ratio: f64) -> AppResult<AppSettings> {
     let file = config_file(app)?;
-    let settings = AppSettings {
-        split_ratio: clamp(ratio),
-    };
+    let mut settings = read_file(&file);
+    settings.split_ratio = clamp(ratio);
+    write_file(&file, &settings)?;
+    Ok(settings)
+}
+
+pub fn save_commit_detail_ratio(app: &AppHandle, ratio: f64) -> AppResult<AppSettings> {
+    let file = config_file(app)?;
+    let mut settings = read_file(&file);
+    settings.commit_detail_ratio = clamp_detail(ratio);
     write_file(&file, &settings)?;
     Ok(settings)
 }
@@ -96,10 +127,42 @@ mod tests {
             &file,
             &AppSettings {
                 split_ratio: 0.95,
+                commit_detail_ratio: 0.7,
             },
         )
         .expect("写入");
         assert!((read_file(&file).split_ratio - 0.7).abs() < f64::EPSILON);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn old_file_without_detail_ratio_keeps_split_ratio() {
+        let dir = std::env::temp_dir().join(format!("bonsai-settings-old-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("创建临时目录");
+        let file = dir.join("settings.json");
+        std::fs::write(&file, r#"{ "splitRatio": 0.33 }"#).expect("写入旧版本配置");
+        let settings = read_file(&file);
+        assert!((settings.split_ratio - 0.33).abs() < f64::EPSILON);
+        assert!((settings.commit_detail_ratio - 0.7).abs() < f64::EPSILON);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn clamps_detail_ratio_and_keeps_split_ratio() {
+        let dir = std::env::temp_dir().join(format!("bonsai-settings-detail-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("创建临时目录");
+        let file = dir.join("settings.json");
+        write_file(
+            &file,
+            &AppSettings {
+                split_ratio: 0.55,
+                commit_detail_ratio: 2.0,
+            },
+        )
+        .expect("写入");
+        let settings = read_file(&file);
+        assert!((settings.commit_detail_ratio - 0.85).abs() < f64::EPSILON);
+        assert!((settings.split_ratio - 0.55).abs() < f64::EPSILON);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

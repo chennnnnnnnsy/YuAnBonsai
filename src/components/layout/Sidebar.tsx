@@ -9,6 +9,7 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   PlusOutlined,
+  SettingOutlined,
   RightOutlined,
   StarFilled,
   TagOutlined,
@@ -23,6 +24,7 @@ import { basename, shortHash } from '@/lib/path';
 import { sortWorktrees } from '@/lib/worktree';
 import { NewBranchModal, NewTagModal } from '@/components/branch/BranchModals';
 import { CreateWorktreeModal } from '@/components/worktree/CreateWorktreeModal';
+import { SettingsModal } from '@/components/layout/SettingsModal';
 import type { WorktreeInfo } from '@/api/types';
 
 const COLLAPSE_KEY = 'bonsaiyuan:sidebar-collapsed';
@@ -122,6 +124,7 @@ export function Sidebar() {
   const loadWorkspace = useWorkspaceStore((state) => state.load);
 
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [branchModalOpen, setBranchModalOpen] = useState(false);
   const [tagModalOpen, setTagModalOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -176,7 +179,11 @@ export function Sidebar() {
             )
           }
           label={basename(worktree.path)}
-          meta={worktree.branch ?? (worktree.isDetached ? t('worktree.detached') : '—')}
+          meta={
+            worktree.isMain
+              ? 'main'
+              : (worktree.branch ?? (worktree.isDetached ? t('worktree.detached') : '—'))
+          }
           title={`${basename(worktree.path)} · ${worktree.branch ?? t('worktree.detached')}\n${worktree.path}`}
           selected={
             worktree.path === currentWorktreePath &&
@@ -277,11 +284,6 @@ export function Sidebar() {
   if (collapsed) {
     return (
       <aside className="sidebar sidebar--collapsed">
-        <Tooltip title={t('sidebar.expand')} placement="right">
-          <button type="button" className="sidebar-rail__icon sidebar-rail__toggle" onClick={toggleCollapsed}>
-            <MenuUnfoldOutlined />
-          </button>
-        </Tooltip>
         <Flyout icon={<FolderOpenOutlined />} title={t('sidebar.worktrees')} action={newWorktreeButton}>
           {worktreeItems}
         </Flyout>
@@ -295,9 +297,23 @@ export function Sidebar() {
           {stashItems}
         </Flyout>
 
+        <div className="sidebar__foot">
+          <Tooltip title={t('settings.title')} placement="right">
+            <button type="button" className="sidebar-rail__icon" onClick={() => setSettingsOpen(true)}>
+              <SettingOutlined />
+            </button>
+          </Tooltip>
+          <Tooltip title={t('sidebar.expand')} placement="right">
+            <button type="button" className="sidebar-rail__icon" onClick={toggleCollapsed}>
+              <MenuUnfoldOutlined />
+            </button>
+          </Tooltip>
+        </div>
+
         <CreateWorktreeModal open={createOpen} onClose={() => setCreateOpen(false)} />
         <NewBranchModal open={branchModalOpen} startPoint={startPoint} onClose={() => setBranchModalOpen(false)} />
         <NewTagModal open={tagModalOpen} target={startPoint} onClose={() => setTagModalOpen(false)} />
+        <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       </aside>
     );
   }
@@ -306,9 +322,6 @@ export function Sidebar() {
     <aside className="sidebar">
       <div className="sidebar__head">
         <span className="sidebar__head-title">{t('app.name')}</span>
-        <Tooltip title={t('sidebar.collapse')}>
-          <Button type="text" size="small" icon={<MenuFoldOutlined />} onClick={toggleCollapsed} />
-        </Tooltip>
       </div>
 
       <Section icon={<FolderOpenOutlined />} title={t('sidebar.worktrees')} action={newWorktreeButton}>
@@ -327,9 +340,26 @@ export function Sidebar() {
         {stashItems}
       </Section>
 
+      <div className="sidebar__foot">
+        <Tooltip title={t('settings.title')}>
+          <Button
+            type="text"
+            size="small"
+            icon={<SettingOutlined />}
+            onClick={() => setSettingsOpen(true)}
+          >
+            {t('settings.title')}
+          </Button>
+        </Tooltip>
+        <Tooltip title={t('sidebar.collapse')}>
+          <Button type="text" size="small" icon={<MenuFoldOutlined />} onClick={toggleCollapsed} />
+        </Tooltip>
+      </div>
+
       <CreateWorktreeModal open={createOpen} onClose={() => setCreateOpen(false)} />
       <NewBranchModal open={branchModalOpen} startPoint={startPoint} onClose={() => setBranchModalOpen(false)} />
       <NewTagModal open={tagModalOpen} target={startPoint} onClose={() => setTagModalOpen(false)} />
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </aside>
   );
 }

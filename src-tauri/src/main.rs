@@ -34,8 +34,13 @@ fn get_branches(worktree_path: String) -> AppResult<BranchList> {
 
 /// 5.2 读取提交历史并计算车道（模块 A），limit/offset 由前端虚拟滚动驱动
 #[tauri::command]
-fn get_commit_graph(worktree_path: String, limit: usize, offset: usize) -> AppResult<Vec<CommitNode>> {
-    git::graph::commit_graph(&worktree_path, limit, offset)
+fn get_commit_graph(
+    worktree_path: String,
+    limit: usize,
+    offset: usize,
+    rev: Option<String>,
+) -> AppResult<Vec<CommitNode>> {
+    git::graph::commit_graph(&worktree_path, limit, offset, rev.as_deref())
 }
 
 /// 5.2 创建 worktree：existing（已有分支）/ new（切新分支）/ detached（游离头）
@@ -311,6 +316,11 @@ fn save_split_ratio(app: AppHandle, ratio: f64) -> AppResult<settings::AppSettin
     settings::save_split_ratio(&app, ratio)
 }
 
+#[tauri::command]
+fn save_commit_detail_ratio(app: AppHandle, ratio: f64) -> AppResult<settings::AppSettings> {
+    settings::save_commit_detail_ratio(&app, ratio)
+}
+
 /// Phase 6：新建标签（message 非空即附注标签）
 #[tauri::command]
 fn create_tag(
@@ -406,6 +416,7 @@ fn main() {
             delete_branch_with_worktree,
             get_settings,
             save_split_ratio,
+            save_commit_detail_ratio,
             rename_branch,
             create_tag,
             checkout_remote,

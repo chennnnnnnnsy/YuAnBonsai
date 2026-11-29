@@ -27,7 +27,11 @@ const INITIAL_STATE: CommitGraphState = {
   error: null,
 };
 
-export function useCommitGraph(worktreePath: string | null, revision = 0) {
+export function useCommitGraph(
+  worktreePath: string | null,
+  revision = 0,
+  rev?: string,
+) {
   const [state, setState] = useState<CommitGraphState>(INITIAL_STATE);
 
   /** 每次切换 worktree 自增，晚到的响应直接丢弃，避免串仓库。 */
@@ -52,7 +56,7 @@ export function useCommitGraph(worktreePath: string | null, revision = 0) {
     setState({ commits: [], loading: true, hasMore: false, error: null });
 
     gitApi
-      .getCommitGraph(worktreePath, PAGE_SIZE, 0)
+      .getCommitGraph(worktreePath, PAGE_SIZE, 0, rev)
       .then((rows) => {
         if (token !== generation.current) return;
         loadingRef.current = false;
@@ -70,7 +74,7 @@ export function useCommitGraph(worktreePath: string | null, revision = 0) {
           error: normalizeError(error).message,
         });
       });
-  }, [worktreePath, revision]);
+  }, [worktreePath, revision, rev]);
 
   const loadMore = useCallback(() => {
     if (!worktreePath || loadingRef.current || !hasMoreRef.current) return;
@@ -81,7 +85,7 @@ export function useCommitGraph(worktreePath: string | null, revision = 0) {
     setState((previous) => ({ ...previous, loading: true }));
 
     gitApi
-      .getCommitGraph(worktreePath, PAGE_SIZE, offset)
+      .getCommitGraph(worktreePath, PAGE_SIZE, offset, rev)
       .then((rows) => {
         if (token !== generation.current) return;
         loadingRef.current = false;
@@ -101,7 +105,7 @@ export function useCommitGraph(worktreePath: string | null, revision = 0) {
           error: normalizeError(error).message,
         }));
       });
-  }, [worktreePath]);
+  }, [worktreePath, rev]);
 
   return { ...state, loadMore };
 }

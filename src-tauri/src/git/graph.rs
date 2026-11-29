@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 use git2::{Commit, Oid, Repository, Sort};
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::git::repo;
 use crate::models::{CommitNode, GraphLine};
 
@@ -53,9 +53,15 @@ fn line(from: usize, to: usize, color: usize) -> GraphLine {
 
 /// 5.2 `get_commit_graph(worktree_path, limit, offset) -> CommitNode[]`
 ///
-/// 只遍历当前 worktree 的 HEAD；offset 分页时从头重放车道状态，保证同一提交
-/// 在任何一页里的 laneIndex 都一致（前端虚拟滚动翻页依赖这一点）。
-pub fn commit_graph(path: &str, limit: usize, offset: usize) -> AppResult<Vec<CommitNode>> {
+/// 默认遍历当前 worktree 的 HEAD；传入 `rev` 时遍历该引用（远程分支 / 标签）。
+/// offset 分页时从头重放车道状态，保证同一提交在任何一页里的 laneIndex 都一致
+/// （前端虚拟滚动翻页依赖这一点）。
+pub fn commit_graph(
+    path: &str,
+    limit: usize,
+    offset: usize,
+    rev: Option<&str>,
+) -> AppResult<Vec<CommitNode>> {
     let repo = repo::open_repository(path)?;
     let limit = if limit == 0 {
         DEFAULT_LIMIT
@@ -64,9 +70,19 @@ pub fn commit_graph(path: &str, limit: usize, offset: usize) -> AppResult<Vec<Co
     };
 
     // 空仓库或 unborn HEAD：没有历史可画，返回空而不是报错。
-    let head = match repo.head().and_then(|head| head.peel_to_commit()) {
-        Ok(commit) => commit,
-        Err(_) => return Ok(Vec::new()),
+    // 指定 rev 时（远程分支 / 标签）先解析到提交，解析失败明确报 INVALID_REF。
+    let head = match rev {
+        Some(name) if !name.trim().is_empty() => repo
+            .revparse_single(name)
+            .and_then(|object| object.peel_to_commit())
+            .map_err(|error| {
+                AppError::new("INVALID_REF", format!("无法解析引用 {name}"))
+                    .with_detail(error.message().to_string())
+            })?,
+        _ => match repo.head().and_then(|head| head.peel_to_commit()) {
+            Ok(commit) => commit,
+            Err(_) => return Ok(Vec::new()),
+        },
     };
 
     let mut walk = repo.revwalk()?;
@@ -333,8 +349,18 @@ mod tests {
         }
 
         fn graph(&self, limit: usize, offset: usize) -> Vec<CommitNode> {
-            commit_graph(self.dir.to_str().expect("临时路径是 UTF-8"), limit, offset)
+            commit_graph(self.dir.to_str().expect("临时路径是 UTF-8"), limit, offset, None)
                 .expect("读取提交图")
+        }
+
+        fn graph_for(&self, rev: &str) -> Vec<CommitNode> {
+            commit_graph(
+                self.dir.to_str().expect("临时路径是 UTF-8"),
+                50,
+                0,
+                Some(rev),
+            )
+            .expect("读取指定引用的提交图")
         }
     }
 
@@ -503,6 +529,33 @@ mod tests {
         assert!(head.refs.contains(&"branch:main".to_string()), "{:?}", head.refs);
         assert!(head.refs.contains(&"branch:feat".to_string()), "{:?}", head.refs);
         assert!(head.refs.contains(&"tag:v0.1.0".to_string()), "{:?}", head.refs);
+    }
+
+    #[test]
+    fn explicit_rev_limits_history_to_that_ref() {
+        let fixture = Fixture::new();
+        fixture.commit("a.txt", "base", 1);
+        fixture.git(&["branch", "side"]);
+        fixture.git(&["checkout", "-q", "side"]);
+        fixture.commit("side.txt", "side only", 2);
+        fixture.git(&["checkout", "-q", "main"]);
+        fixture.commit("main.txt", "main only", 3);
+
+        let main_rows = fixture.graph_for("refs/heads/main");
+        assert_eq!(main_rows[0].message, "main only");
+        assert!(!main_rows.iter().any(|row| row.message == "side only"));
+
+        let side_rows = fixture.graph_for("refs/heads/side");
+        assert_eq!(side_rows[0].message, "side only");
+        assert!(!side_rows.iter().any(|row| row.message == "main only"));
+
+        let missing = commit_graph(
+            fixture.dir.to_str().expect("临时路径是 UTF-8"),
+            10,
+            0,
+            Some("refs/heads/nope"),
+        );
+        assert_eq!(missing.expect_err("未知引用应报错").code, "INVALID_REF");
     }
 
     #[test]

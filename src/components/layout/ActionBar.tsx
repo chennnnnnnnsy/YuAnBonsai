@@ -229,35 +229,6 @@ export function ActionBar() {
     });
   };
 
-  const titleNode = (() => {
-    if (localBranchName) {
-      return (
-        <span className="action-title">
-          <BranchesOutlined /> <span className="action-title__branch">{localBranchName}</span>
-        </span>
-      );
-    }
-    if (remoteRef) {
-      return (
-        <span className="action-title">
-          <CloudOutlined /> {remoteRef}
-        </span>
-      );
-    }
-    if (selection.type === 'TAG') {
-      return (
-        <span className="action-title">
-          <TagOutlined /> {selection.name}
-        </span>
-      );
-    }
-    return (
-      <span className="action-title">
-        <TagOutlined /> {t('stash.title', { ref: `stash@${stashIndex ?? 0}` })}
-      </span>
-    );
-  })();
-
   const subtitle = (() => {
     if (localBranchName) return null;
     if (remoteRef) {
@@ -270,72 +241,93 @@ export function ActionBar() {
     return stash ? `${stash.message} · ${formatDateTime(stash.timestamp)}` : null;
   })();
 
+  const branchSwitch = (
+    <Select
+      className="branch-switch"
+      value={localBranchName ?? undefined}
+      options={switchOptions}
+      showSearch
+      optionFilterProp="label"
+      popupMatchSelectWidth={260}
+      variant="borderless"
+      disabled={!canSwitchBranch}
+      onChange={async (name) => {
+        const result = await selectBranch(name);
+        if (result && result !== true) {
+          message.error(`${result.message}${result.detail ? ` — ${result.detail}` : ''}`);
+          return;
+        }
+        useNavStore.getState().select({ type: 'LOCAL_BRANCH', name });
+      }}
+    />
+  );
+
   return (
     <>
       <div className="action-bar">
-        <div className="action-bar__heading">
-          <div className="action-bar__title">{titleNode}</div>
-          {subtitle && <div className="action-bar__subtitle">{subtitle}</div>}
+        <div className="action-bar__identity">
+          {localBranchName ? (
+            <>
+              <BranchesOutlined className="action-bar__icon" />
+              {isOnMainWorktree ? (
+                branchSwitch
+              ) : (
+                <span className="action-bar__branch">{localBranchName}</span>
+              )}
+              <Dropdown
+                trigger={['click']}
+                menu={{
+                  items: [
+                    { key: 'merge', label: t('branch.merge') },
+                    {
+                      key: 'rebase',
+                      label: t('branch.rebase'),
+                      disabled: localBranchName !== currentBranch || isDetached,
+                    },
+                    { key: 'rename', label: t('branch.rename') },
+                    ...(isMainBranch
+                      ? []
+                      : [{ key: 'delete', label: t('branch.delete'), danger: true }]),
+                  ],
+                  onClick: ({ key }) => {
+                    if (key === 'merge') openMerge();
+                    if (key === 'rebase') openRebase();
+                    if (key === 'rename') {
+                      setRenameValue(localBranchName);
+                      setRenameOpen(true);
+                    }
+                    if (key === 'delete') runDelete(localBranchName);
+                  },
+                }}
+              >
+                <Button type="text" size="small" className="action-bar__menu">
+                  {t('branch.other')} <DownOutlined />
+                </Button>
+              </Dropdown>
+            </>
+          ) : remoteRef ? (
+            <>
+              <CloudOutlined className="action-bar__icon" />
+              <span className="action-bar__branch">{remoteRef}</span>
+            </>
+          ) : selection.type === 'TAG' ? (
+            <>
+              <TagOutlined className="action-bar__icon" />
+              <span className="action-bar__branch">{selection.name}</span>
+            </>
+          ) : (
+            <>
+              <TagOutlined className="action-bar__icon" />
+              <span className="action-bar__branch">
+                {t('stash.title', { ref: `stash@${stashIndex ?? 0}` })}
+              </span>
+            </>
+          )}
+
+          {subtitle && <span className="action-bar__subtitle">{subtitle}</span>}
         </div>
 
         <div className="action-bar__buttons">
-          {localBranchName && isOnMainWorktree && (
-            <Select
-              className="branch-switch"
-              value={localBranchName}
-              options={switchOptions}
-              showSearch
-              optionFilterProp="value"
-              style={{ width: 220 }}
-              disabled={!canSwitchBranch}
-              onChange={async (name) => {
-                const result = await selectBranch(name);
-                if (result && result !== true) {
-                  message.error(`${result.message}${result.detail ? ` — ${result.detail}` : ''}`);
-                  return;
-                }
-                useNavStore.getState().select({ type: 'LOCAL_BRANCH', name });
-              }}
-            />
-          )}
-
-          {localBranchName && !isOnMainWorktree && (
-            <Typography.Text type="secondary">{localBranchName}</Typography.Text>
-          )}
-
-          {localBranchName && (
-            <Dropdown
-              trigger={['click']}
-              menu={{
-                items: [
-                  { key: 'merge', label: t('branch.merge') },
-                  {
-                    key: 'rebase',
-                    label: t('branch.rebase'),
-                    disabled: localBranchName !== currentBranch || isDetached,
-                  },
-                  { key: 'rename', label: t('branch.rename') },
-                  ...(isMainBranch
-                    ? []
-                    : [{ key: 'delete', label: t('branch.delete'), danger: true }]),
-                ],
-                onClick: ({ key }) => {
-                  if (key === 'merge') openMerge();
-                  if (key === 'rebase') openRebase();
-                  if (key === 'rename') {
-                    setRenameValue(localBranchName);
-                    setRenameOpen(true);
-                  }
-                  if (key === 'delete') runDelete(localBranchName);
-                },
-              }}
-            >
-              <Button>
-                {t('branch.other')} <DownOutlined />
-              </Button>
-            </Dropdown>
-          )}
-
           {remoteRef && !hasLocalBranch(branches, remoteRef) && (
             <Button
               type="primary"

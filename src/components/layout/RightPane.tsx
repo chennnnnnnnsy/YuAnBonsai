@@ -52,6 +52,14 @@ export function RightPane() {
   const isLocalBranch = selection?.type === 'LOCAL_BRANCH';
   const isStash = selection?.type === 'STASH';
 
+  // 远程分支与标签展示各自引用的历史；本地分支走 worktree 的 HEAD。
+  const graphRev =
+    selection?.type === 'REMOTE_BRANCH'
+      ? `refs/remotes/${selection.name}`
+      : selection?.type === 'TAG'
+        ? `refs/tags/${selection.name}`
+        : undefined;
+
   useEffect(() => {
     if (!isLocalBranch && mainView !== 'COMMIT_GRAPH') setMainView('COMMIT_GRAPH');
   }, [isLocalBranch, mainView, setMainView]);
@@ -66,19 +74,20 @@ export function RightPane() {
 
   return (
     <main className="right-pane">
-      <ActionBar />
-
-      {isLocalBranch && (
-        <Tabs
-          className="right-pane__tabs"
-          activeKey={mainView}
-          onChange={(key) => setMainView(key as typeof mainView)}
-          items={[
-            { key: 'FILE_LIST', label: t('workspace.title') },
-            { key: 'COMMIT_GRAPH', label: t('graph.history') },
-          ]}
-        />
-      )}
+      <div className="right-pane__bar">
+        <ActionBar />
+        {isLocalBranch && (
+          <Tabs
+            className="right-pane__tabs right-pane__tabs--inline"
+            activeKey={mainView}
+            onChange={(key) => setMainView(key as typeof mainView)}
+            items={[
+              { key: 'FILE_LIST', label: t('workspace.title') },
+              { key: 'COMMIT_GRAPH', label: t('graph.history') },
+            ]}
+          />
+        )}
+      </div>
 
       <div className="right-pane__content right-pane__content--flush">
         {isStash && selection.type === 'STASH' ? (
@@ -86,7 +95,7 @@ export function RightPane() {
         ) : isLocalBranch && mainView === 'FILE_LIST' && worktreePath ? (
           <WorkspaceView branch={selection.name} />
         ) : worktreePath ? (
-          <CommitGraph worktreePath={worktreePath} />
+          <CommitGraph worktreePath={worktreePath} rev={graphRev} />
         ) : (
           <div className="placeholder-note">{t('app.loading')}</div>
         )}

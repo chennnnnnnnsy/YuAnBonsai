@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { App, Button, Dropdown, Modal, Radio, Space, Tag, Tooltip, Typography } from 'antd';
+import { App, Button, Dropdown, Tag, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   BranchesOutlined,
@@ -12,7 +12,6 @@ import {
   FolderOutlined,
   PlusOutlined,
   ReloadOutlined,
-  SettingOutlined,
 } from '@ant-design/icons';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 
@@ -22,7 +21,7 @@ import { useNavStore } from '@/stores/useNavStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import { workspaceApi } from '@/api/git';
 import { normalizeError } from '@/api/errors';
-import { useT, useI18nStore, type Locale } from '@/i18n';
+import { useT } from '@/i18n';
 import { basename } from '@/lib/path';
 import type { ProjectEntry } from '@/api/types';
 import { BranchManagerModal } from '@/components/branch/BranchManagerModal';
@@ -53,12 +52,9 @@ export function TopNav() {
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [cloneOpen, setCloneOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<ProjectEntry | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [detachedMode, setDetachedMode] = useState<'pull' | 'push' | null>(null);
   const [netBusy, setNetBusy] = useState<'fetch' | 'pull' | 'push' | null>(null);
 
-  const locale = useI18nStore((state) => state.locale);
-  const setLocale = useI18nStore((state) => state.setLocale);
 
   const currentProject = useMemo(
     () => projects.find((project) => project.path === currentProjectPath) ?? null,
@@ -252,7 +248,6 @@ export function TopNav() {
           </Button>
         </Tooltip>
 
-        <Button type="text" icon={<SettingOutlined />} onClick={() => setSettingsOpen(true)} />
       </div>
 
       <NewProjectModal open={newProjectOpen} onClose={() => setNewProjectOpen(false)} />
@@ -262,44 +257,6 @@ export function TopNav() {
       <BranchManagerModal open={branchManagerOpen} onClose={() => setBranchManagerOpen(false)} />
       <DetachedSyncModal mode={detachedMode} onClose={() => setDetachedMode(null)} />
 
-      <Modal
-        open={settingsOpen}
-        title={t('settings.title')}
-        footer={null}
-        onCancel={() => setSettingsOpen(false)}
-        width={480}
-        destroyOnHidden
-      >
-        <Space direction="vertical" size={16} style={{ width: '100%' }}>
-          <div>
-            <Typography.Text type="secondary">{t('settings.language')}</Typography.Text>
-            <div style={{ marginTop: 8 }}>
-              <Radio.Group
-                value={locale}
-                onChange={(event) => setLocale(event.target.value as Locale)}
-                optionType="button"
-                buttonStyle="solid"
-                options={[
-                  { value: 'zh', label: '中文' },
-                  { value: 'en', label: 'English' },
-                ]}
-              />
-            </div>
-          </div>
-          <div>
-            <Typography.Text type="secondary">{t('settings.about')}</Typography.Text>
-            <Typography.Paragraph style={{ marginTop: 6, marginBottom: 0 }}>
-              {t('settings.aboutBody')}
-            </Typography.Paragraph>
-          </div>
-          <div>
-            <Typography.Text type="secondary">{t('settings.phase')}</Typography.Text>
-            <Typography.Paragraph style={{ marginTop: 6, marginBottom: 0 }}>
-              {t('settings.phaseBody')}
-            </Typography.Paragraph>
-          </div>
-        </Space>
-      </Modal>
     </header>
   );
 }
