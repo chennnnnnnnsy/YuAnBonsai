@@ -1,0 +1,99 @@
+# 分支与标签
+
+## 分支名校验
+
+前端 `src/lib/worktree.ts::branchNameError(raw)` 与后端 `src-tauri/src/git/branch_ops.rs::valid_branch_name` 使用**同一套规则**（对齐 `git check-ref-format --branch`）：
+
+拒绝：
+
+| 情况 | 例子 |
+| --- | --- |
+| 空、`-` 开头 | `-x` |
+| 空格、`~ ^ : ? * [ \` | `a b`、`a^b` |
+| `..`、`@{` | `a..b`、`a@{1}` |
+| `/` 开头、结尾、连续、紧邻 `.` | `/a`、`a/`、`a//b`、`a/.b` |
+| 段以 `.` 开头或 `.lock` 结尾 | `.a`、`a.lock` |
+| 以 `.` 结尾 | `a.` |
+| 单独的 `@`、`HEAD` | `@` |
+
+允许：大小写、中文、数字、`/`、`-`、`_`、`.`（不在上述禁区）。
+
+> 历史 bug：旧代码写的是 `!validateBranchName(...)`，把「合法（返回 null）」当成非法，导致 `hotfix/2202020` 被拒。现在返回结构是 `BranchNameError | null`，语义明确。
+
+前端返回的是 **i18n key**（`branch.nameError.*`），所以新建分支弹窗、新建工作区弹窗、重命名都能显示本地化错误。
+
+## 切换
+
+### 主工作区
+
+右栏分支名是纯文字按钮，点击弹出 Popover：
+
+1. 顶部是筛选输入框（`branch.filterPlaceholder`）。
+2. 下面列出**未被其他工作区绑定**的本地分支，当前项打勾。
+3. 选中 → `useRepoStore.selectBranch(name)`：
+   - 若该分支已被某个工作区绑定 → 直接 `openRepo(该工作区路径)`（不 checkout）；
+   - 否则 → `checkout_branch(当前工作区, name)`，失败返回错误码（如 `CHECKOUT_CONFLICT`）。
+4. 成功后 `useNavStore.select({ type: 'LOCAL_BRANCH', name })`。
+
+### 非主工作区
+
+分支名只读。左栏点击其它分支时：
+
+- 若该分支有绑定工作区 → 切过去（允许）。
+- 若没有绑定、且当前在工作区视图 → `Sidebar.handleLocalBranch` 提前 `message.warning(t('worktree.cannotSwitch'))`，不发请求。
+- 后端兜底：`worktree::checkout` 对非主工作区返回 `WORKTREE_CANNOT_SWITCH`。
+
+## 检出远程分支
+
+`branch_ops.rs::checkout_remote(worktree_path, remote_ref, local_name)`：
+- 本地同名分支已存在 → `BRANCH_ALREADY_EXISTS`；
+- 否则 `git checkout -b <local> --track <remote_ref>`，返回新的 `RepoInfo`。
+
+UI 规则：左栏选中远程分支时，右栏出现「检出为本地分支」按钮；**已有同名本地分支时按钮隐藏**（判断在 `src/lib/gitRefs.ts::hasLocalBranch`）。
+
+## 创建 / 重命名 / 删除
+
+| 操作 | 前端 | 命令 | 备注 |
+| --- | --- | --- | --- |
+| 新建 | `NewBranchModal`（左栏「+」或管理分支弹窗） | `create_branch(worktreePath, name, startPoint?)` | 起点默认当前 HEAD，可选本地分支 / 远程分支 / 标签 |
+| 重命名 | `BranchManagerModal` 行内 | `rename_branch(worktreePath, oldName, newName)` | `git branch -m` |
+| 删除 | `BranchManagerModal` 行内 / 批量 | `delete_branch(worktreePath, name, force)` | `-d` 失败（未合并）→ `BRANCH_NOT_MERGED`，`force=true` 用 `-D` |
+| 删除（连带工作区） | 同上，分支绑定了非主工作区时 | `delete_branch_with_worktree(repoPath, branch, force)` | 先删工作区再删分支 |
+
+### 管理分支弹窗（`src/components/branch/BranchManagerModal.tsx`）
+
+- 列表：全部本地分支，显示是否 HEAD、绑定的工作区路径（`boundTo`）或「未绑定」（`unbound`）。
+- 多选：主工作区当前分支不可选（提示 `currentNoDelete`）；批量删除按钮显示选中数。
+- 失败重试：`FORCEABLE = new Set(['BRANCH_NOT_MERGED', 'WORKTREE_DIRTY', 'WORKTREE_LOCKED'])`，命中时弹二次确认，确认后以 `force=true` 重试。
+- 绑定其他工作区的分支：删除前提示 `branch.deleteWithWorktree`（会连工作区一起删）。
+- 底部：新建分支、删除所选、关闭。
+
+### 各工作区的「分支操作」菜单
+
+`ActionBar` 的 `分支操作` 只作用于**当前检出的分支**：
+
+| 项 | 条件 | 行为 |
+| --- | --- | --- |
+| Merge | 总是 | 弹窗选来源（本地 + 远程，可搜索），固定 `--no-ff` |
+| Rebase | 总是 | 弹窗选上游，默认 `origin/<branch>` 否则 `main`，红字警告 |
+| Rename | 总是 | 弹窗输入新名 |
+| Delete | 当前工作区不是主工作区时才显示（`isMainBranch` 为 false） | 删除分支并连带该工作区；主工作区不提供，避免误删唯一检出 |
+
+主工作区的分支删除统一走「管理分支」弹窗。
+
+## 标签
+
+`create_tag(worktreePath, name, message?, target?)`：
+- `message` 为空 → 轻量标签（`git tag name [target]`）；
+- 有 message → 附注标签（`git tag -a name -m message [target]`）；
+- 已存在 → `TAG_ALREADY_EXISTS`。
+
+前端：左栏「标签」分组右侧「+」打开 `NewTagModal`（名称、message 选填、目标选填）。
+标签详情不做单独视图；选中标签时右栏显示该标签指向的提交历史（`rev = refs/tags/<name>`，由 `RightPane` 计算）。
+
+## 联动点
+
+- 改校验规则：`branch_ops.rs::valid_branch_name` + `lib/worktree.ts::branchNameError` + `branch.nameError.*` 文案 + 两侧测试（后端已有 `branch_name_rules_allow_normal_names_and_reject_invalid_ones`）。
+- 改「未绑定分支」过滤：`ActionBar`、`BranchManagerModal`、`useRepoStore.selectBranch`。
+- 改删除语义：`branch_ops.rs::delete_branch_with_worktree`、`BranchManagerModal` 的 FORCEABLE 与确认文案。
+- 改标签：`branch_ops.rs::create_tag`、`NewTagModal`、`RightPane` 的 rev 计算。

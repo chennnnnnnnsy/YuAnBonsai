@@ -3,7 +3,7 @@
 跨平台 Git 桌面客户端，基于 **Tauri 2 + Rust + React 18 + Antd 6 + Zustand**。
 彩色提交曲线、Worktree 集中管理、读写分离的 Git 调用策略 —— 目标是把"看历史"和"切分支"这两件事做得像翻一本书一样安静。
 
-> 当前进度：**Phase 1–6 已完成**（骨架与 IPC、提交曲线、Worktree 生命周期、工作区与网络操作、合并 / 变基与冲突解决、项目模型重构与 i18n）。
+> 当前进度：**Phase 1–7 已完成**（骨架与 IPC、提交曲线、Worktree 生命周期、工作区与网络操作、合并 / 变基与冲突解决、项目模型重构与 i18n、交互重构与外置编辑器）。
 
 文件状态（中文）：
 
@@ -24,6 +24,17 @@ Three-way merge (English)：
 提交历史：
 
 ![提交历史](docs/screenshots/phase2-commit-graph.jpg)
+
+---
+
+## 开发文档
+
+给后续开发与 AI 助手用的代码说明（代码如何运转、改哪里会牵动什么）：
+
+- 中文：[docs/README.md](docs/README.md)
+- English: [docs/en/README.md](docs/en/README.md)
+
+包含架构与读写分离、IPC 契约与错误码、数据模型、提交曲线车道算法、工作区/Diff、合并与冲突、项目与工作区、分支与标签、开发与调试指南。
 
 ---
 
