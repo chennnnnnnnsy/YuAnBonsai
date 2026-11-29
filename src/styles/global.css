@@ -2495,3 +2495,116 @@ body.detail-resizing {
   padding: 8px 0 10px;
   border-top: none;
 }
+
+/* ===== Phase 7.2：分支下拉、Tabs 贴合、浮层定位 ===== */
+
+.commit-graph {
+  position: relative;
+}
+
+.right-pane__bar {
+  padding: 6px 16px 0 12px;
+}
+
+.right-pane__tabs--inline .ant-tabs-nav {
+  margin-bottom: 0;
+}
+
+.right-pane__tabs--inline .ant-tabs-nav::before {
+  border-bottom: none;
+}
+
+.right-pane__tabs--inline .ant-tabs-tab {
+  padding: 6px 0 4px;
+}
+
+.action-bar__branch--button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 2px 6px;
+  margin-left: -6px;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.action-bar__branch--button:hover {
+  background: var(--serene-bg-subtle);
+}
+
+.action-bar__caret {
+  font-size: 10px;
+  color: var(--serene-text-tertiary);
+}
+
+.branch-menu {
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.branch-menu__list {
+  max-height: 280px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.branch-menu__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--serene-text);
+}
+
+.branch-menu__item:hover {
+  background: var(--serene-bg-subtle);
+}
+
+.branch-menu__item--active {
+  background: var(--serene-bg-selected);
+  font-weight: 600;
+}
+
+.branch-menu__empty {
+  padding: 8px;
+  color: var(--serene-text-tertiary);
+  font-size: 12px;
+}
+
+.sidebar {
+  padding-top: 8px;
+}
+
+/* Tabs 贴住分隔线：底对齐，避免栏高把 tab 撑出空隙 */
+.right-pane__bar {
+  align-items: flex-end;
+}
+
+.right-pane__bar .action-bar {
+  align-self: center;
+}
+
+.right-pane__tabs--inline {
+  align-self: stretch;
+  display: flex;
+  align-items: flex-end;
+}
+
+.right-pane__tabs--inline .ant-tabs-nav {
+  align-self: flex-end;
+  margin: 0;
+}

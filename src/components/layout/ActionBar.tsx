@@ -6,12 +6,14 @@ import {
   Input,
   Modal,
   Popconfirm,
+  Popover,
   Select,
   Space,
   Typography,
 } from 'antd';
 import {
   BranchesOutlined,
+  CheckOutlined,
   CloudOutlined,
   DownOutlined,
   TagOutlined,
@@ -62,11 +64,12 @@ export function ActionBar() {
   const [renameValue, setRenameValue] = useState('');
   const [remoteCheckoutOpen, setRemoteCheckoutOpen] = useState(false);
   const [remoteCheckoutName, setRemoteCheckoutName] = useState('');
+  const [branchMenuOpen, setBranchMenuOpen] = useState(false);
+  const [branchFilter, setBranchFilter] = useState('');
   const [busy, setBusy] = useState(false);
 
   const activeWorktree = worktrees.find((item) => item.path === currentWorktreePath);
   const mainWorktree = worktrees.find((item) => item.isMain);
-  const isOnMainWorktree = Boolean(activeWorktree?.isMain);
   const canSwitchBranch = !activeWorktree || activeWorktree.isMain;
 
   const localBranchName = selection?.type === 'LOCAL_BRANCH' ? selection.name : null;
@@ -241,25 +244,71 @@ export function ActionBar() {
     return stash ? `${stash.message} · ${formatDateTime(stash.timestamp)}` : null;
   })();
 
-  const branchSwitch = (
-    <Select
-      className="branch-switch"
-      value={localBranchName ?? undefined}
-      options={switchOptions}
-      showSearch
-      optionFilterProp="label"
-      popupMatchSelectWidth={260}
-      variant="borderless"
-      disabled={!canSwitchBranch}
-      onChange={async (name) => {
-        const result = await selectBranch(name);
-        if (result && result !== true) {
-          message.error(`${result.message}${result.detail ? ` — ${result.detail}` : ''}`);
-          return;
-        }
-        useNavStore.getState().select({ type: 'LOCAL_BRANCH', name });
+  const filteredOptions = switchOptions.filter((option) =>
+    option.value.toLowerCase().includes(branchFilter.trim().toLowerCase()),
+  );
+
+  const pickBranch = async (name: string) => {
+    setBranchMenuOpen(false);
+    setBranchFilter('');
+    const result = await selectBranch(name);
+    if (result && result !== true) {
+      message.error(`${result.message}${result.detail ? ` — ${result.detail}` : ''}`);
+      return;
+    }
+    useNavStore.getState().select({ type: 'LOCAL_BRANCH', name });
+  };
+
+  const branchSwitch = canSwitchBranch ? (
+    <Popover
+      open={branchMenuOpen}
+      onOpenChange={(open) => {
+        setBranchMenuOpen(open);
+        if (!open) setBranchFilter('');
       }}
-    />
+      trigger="click"
+      placement="bottomLeft"
+      arrow={false}
+      content={
+        <div className="branch-menu">
+          <Input
+            size="small"
+            allowClear
+            autoFocus
+            value={branchFilter}
+            placeholder={t('branch.filterPlaceholder')}
+            onChange={(event) => setBranchFilter(event.target.value)}
+          />
+          <div className="branch-menu__list">
+            {filteredOptions.length === 0 && (
+              <div className="branch-menu__empty">{t('common.empty')}</div>
+            )}
+            {filteredOptions.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={
+                  option.value === localBranchName
+                    ? 'branch-menu__item branch-menu__item--active'
+                    : 'branch-menu__item'
+                }
+                onClick={() => void pickBranch(option.value)}
+              >
+                <span>{option.label}</span>
+                {option.value === localBranchName && <CheckOutlined />}
+              </button>
+            ))}
+          </div>
+        </div>
+      }
+    >
+      <button type="button" className="action-bar__branch action-bar__branch--button">
+        {localBranchName}
+        <DownOutlined className="action-bar__caret" />
+      </button>
+    </Popover>
+  ) : (
+    <span className="action-bar__branch">{localBranchName}</span>
   );
 
   return (
@@ -269,11 +318,7 @@ export function ActionBar() {
           {localBranchName ? (
             <>
               <BranchesOutlined className="action-bar__icon" />
-              {isOnMainWorktree ? (
-                branchSwitch
-              ) : (
-                <span className="action-bar__branch">{localBranchName}</span>
-              )}
+              {branchSwitch}
               <Dropdown
                 trigger={['click']}
                 menu={{

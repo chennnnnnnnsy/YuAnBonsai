@@ -178,12 +178,8 @@ export function Sidebar() {
               <FolderOpenOutlined />
             )
           }
-          label={basename(worktree.path)}
-          meta={
-            worktree.isMain
-              ? 'main'
-              : (worktree.branch ?? (worktree.isDetached ? t('worktree.detached') : '—'))
-          }
+          label={worktree.isMain ? 'main' : basename(worktree.path)}
+          meta={worktree.branch ?? (worktree.isDetached ? t('worktree.detached') : '—')}
           title={`${basename(worktree.path)} · ${worktree.branch ?? t('worktree.detached')}\n${worktree.path}`}
           selected={
             worktree.path === currentWorktreePath &&
@@ -320,10 +316,6 @@ export function Sidebar() {
 
   return (
     <aside className="sidebar">
-      <div className="sidebar__head">
-        <span className="sidebar__head-title">{t('app.name')}</span>
-      </div>
-
       <Section icon={<FolderOpenOutlined />} title={t('sidebar.worktrees')} action={newWorktreeButton}>
         {worktreeItems}
       </Section>
