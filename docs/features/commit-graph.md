@@ -109,6 +109,7 @@ useVirtualizer({
 - 每行绝对定位，用 `translateY(start)` 摆放。
 - 切换工作区时 `scrollToOffset(0)`，并重置历史详情。
 - 滚动到倒数第 12 行触发 `loadMore()`。
+- 滚动超过 500px 时显示右下角「回到顶部」浮动按钮（`graph-back-top`）；详情浮层打开时按钮上移到浮层上方。
 
 ### 单行 SVG
 

@@ -115,6 +115,7 @@ export function WorkspaceView({ branch }: WorkspaceViewProps) {
   const stageAll = useWorkspaceStore((state) => state.stageAll);
   const unstageAll = useWorkspaceStore((state) => state.unstageAll);
   const discardAll = useWorkspaceStore((state) => state.discardAll);
+  const discardFile = useWorkspaceStore((state) => state.discardFile);
   const commit = useWorkspaceStore((state) => state.commit);
   const stashSave = useWorkspaceStore((state) => state.stashSave);
   const worktreePath = useRepoStore((state) => state.currentWorktreePath);
@@ -211,6 +212,26 @@ export function WorkspaceView({ branch }: WorkspaceViewProps) {
       ),
       onOk: async () => {
         const failure = await discardAll();
+        if (failure) message.error(failure.message);
+      },
+    });
+  };
+
+  const confirmDiscardFile = (file: FileStatus) => {
+    modal.confirm({
+      title: t('workspace.discardFileTitle'),
+      okText: t('workspace.discard'),
+      okButtonProps: { danger: true },
+      cancelText: t('common.cancel'),
+      content: (
+        <div className="discard-confirm">
+          <Typography.Paragraph type="danger" strong style={{ marginBottom: 0 }}>
+            {t('workspace.discardFileBody', { path: file.path })}
+          </Typography.Paragraph>
+        </div>
+      ),
+      onOk: async () => {
+        const failure = await discardFile(file);
         if (failure) message.error(failure.message);
       },
     });
@@ -337,6 +358,15 @@ export function WorkspaceView({ branch }: WorkspaceViewProps) {
                       size="small"
                       icon={<ColumnWidthOutlined />}
                       onClick={() => setDiffFile(file)}
+                    />
+                  </Tooltip>
+                  <Tooltip title={t('workspace.discard')}>
+                    <Button
+                      type="text"
+                      size="small"
+                      danger
+                      icon={<RollbackOutlined />}
+                      onClick={() => confirmDiscardFile(file)}
                     />
                   </Tooltip>
                 </>

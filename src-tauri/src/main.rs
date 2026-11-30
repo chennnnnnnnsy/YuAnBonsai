@@ -6,6 +6,7 @@ mod git;
 mod models;
 mod open_with;
 mod projects;
+mod watcher;
 mod settings;
 
 use crate::error::AppResult;
@@ -396,6 +397,7 @@ fn push_new_branch(worktree_path: String, branch: String, remote: String) -> App
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(watcher::WatcherState::new())
         .invoke_handler(tauri::generate_handler![
             open_repo,
             get_worktrees,
@@ -453,7 +455,8 @@ fn main() {
             discard_file,
             discard_all,
             pull_remote_branch,
-            push_new_branch
+            push_new_branch,
+            watcher::watch_worktree
         ])
         .run(tauri::generate_context!())
         .expect("YuAnBonsai 启动失败");

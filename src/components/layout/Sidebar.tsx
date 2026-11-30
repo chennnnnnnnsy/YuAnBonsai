@@ -13,6 +13,7 @@ import {
   RightOutlined,
   StarFilled,
   TagOutlined,
+  UnorderedListOutlined,
 } from '@ant-design/icons';
 
 import { useRepoStore } from '@/stores/useRepoStore';
@@ -23,6 +24,7 @@ import { useT } from '@/i18n';
 import { basename, shortHash } from '@/lib/path';
 import { sortWorktrees } from '@/lib/worktree';
 import { NewBranchModal, NewTagModal } from '@/components/branch/BranchModals';
+import { StashManagerModal } from '@/components/workspace/StashManagerModal';
 import { CreateWorktreeModal } from '@/components/worktree/CreateWorktreeModal';
 import { SettingsModal } from '@/components/layout/SettingsModal';
 import type { WorktreeInfo } from '@/api/types';
@@ -128,6 +130,7 @@ export function Sidebar() {
   const [branchModalOpen, setBranchModalOpen] = useState(false);
   const [tagModalOpen, setTagModalOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [stashManagerOpen, setStashManagerOpen] = useState(false);
 
   useEffect(() => {
     if (currentWorktreePath) void loadWorkspace();
@@ -253,6 +256,17 @@ export function Sidebar() {
     </Tooltip>
   );
 
+  const manageStashesButton = (
+    <Tooltip title={t('sidebar.manageStashes')}>
+      <Button
+        type="text"
+        size="small"
+        icon={<UnorderedListOutlined />}
+        onClick={() => setStashManagerOpen(true)}
+      />
+    </Tooltip>
+  );
+
   const newTagButton = (
     <Tooltip title={t('sidebar.newTag')}>
       <Button
@@ -289,7 +303,7 @@ export function Sidebar() {
         <Flyout icon={<TagOutlined />} title={t('sidebar.tags')} action={newTagButton}>
           {tagItems}
         </Flyout>
-        <Flyout icon={<InboxOutlined />} title={t('sidebar.stashes')}>
+        <Flyout icon={<InboxOutlined />} title={t('sidebar.stashes')} action={manageStashesButton}>
           {stashItems}
         </Flyout>
 
@@ -310,6 +324,7 @@ export function Sidebar() {
         <NewBranchModal open={branchModalOpen} startPoint={startPoint} onClose={() => setBranchModalOpen(false)} />
         <NewTagModal open={tagModalOpen} target={startPoint} onClose={() => setTagModalOpen(false)} />
         <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+        <StashManagerModal open={stashManagerOpen} onClose={() => setStashManagerOpen(false)} />
       </aside>
     );
   }
@@ -328,7 +343,7 @@ export function Sidebar() {
         {tagItems}
       </Section>
 
-      <Section icon={<InboxOutlined />} title={t('sidebar.stashes')}>
+      <Section icon={<InboxOutlined />} title={t('sidebar.stashes')} action={manageStashesButton}>
         {stashItems}
       </Section>
 
@@ -352,6 +367,7 @@ export function Sidebar() {
       <NewBranchModal open={branchModalOpen} startPoint={startPoint} onClose={() => setBranchModalOpen(false)} />
       <NewTagModal open={tagModalOpen} target={startPoint} onClose={() => setTagModalOpen(false)} />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <StashManagerModal open={stashManagerOpen} onClose={() => setStashManagerOpen(false)} />
     </aside>
   );
 }

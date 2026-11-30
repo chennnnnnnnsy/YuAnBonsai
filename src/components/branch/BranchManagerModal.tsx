@@ -147,9 +147,6 @@ export function BranchManagerModal({ open, onClose }: BranchManagerModalProps) {
           title: t('branch.batchDeleteTitle'),
           content: (
             <div>
-              <Typography.Paragraph>
-                {t('branch.notMerged', { name: forceable.join(', ') })}
-              </Typography.Paragraph>
               <Typography.Paragraph type="danger" strong style={{ marginBottom: 0 }}>
                 {t('branch.forceDeleteBody', { name: forceable.join(', ') })}
               </Typography.Paragraph>

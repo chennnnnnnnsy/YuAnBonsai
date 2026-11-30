@@ -25,6 +25,7 @@
 │    ├── git/repo.rs graph.rs status.rs merge.rs   ← git2 (read-only)              │
 │    ├── git/actions.rs sync.rs branch_ops.rs worktree.rs ← git CLI (write)        │
 │    ├── projects.rs settings.rs open_with.rs      ← config & system integration   │
+│    ├── watcher.rs                                ← file watcher (notify)         │
 │    └── error.rs (unified AppError)                                               │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -74,6 +75,7 @@ src-tauri/src/
   projects.rs           # projects.json (appConfigDir)
   settings.rs           # settings.json (split ratios, detail height, open-with list)
   open_with.rs          # External editor/terminal detection and launch
+  watcher.rs            # Worktree watcher emitting files/repo change events
   git/                  # See the table above
 docs/                   # This documentation
 ```

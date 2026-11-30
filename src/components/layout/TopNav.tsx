@@ -20,7 +20,7 @@ import { useRepoStore } from '@/stores/useRepoStore';
 import { useNavStore } from '@/stores/useNavStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
 import { workspaceApi } from '@/api/git';
-import { normalizeError } from '@/api/errors';
+import { errorText, normalizeError } from '@/api/errors';
 import { useT } from '@/i18n';
 import { basename } from '@/lib/path';
 import type { ProjectEntry } from '@/api/types';
@@ -169,7 +169,7 @@ export function TopNav() {
       await useWorkspaceStore.getState().refresh();
       message.success(t(`nav.${kind}`));
     } catch (error) {
-      message.error(normalizeError(error).message);
+      message.error(errorText(normalizeError(error), t));
     } finally {
       setNetBusy(null);
     }

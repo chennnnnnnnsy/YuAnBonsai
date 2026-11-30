@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Empty, Spin } from 'antd';
+import { Button, Empty, Spin, Tooltip } from 'antd';
+import { VerticalAlignTopOutlined } from '@ant-design/icons';
 import { LOAD_MORE_THRESHOLD, useCommitGraph } from '@/hooks/useCommitGraph';
 import { useViewStore } from '@/stores/useViewStore';
 import { useT } from '@/i18n';
@@ -32,6 +33,7 @@ export function CommitGraph({ worktreePath, rev }: { worktreePath: string; rev?:
   const setDetailRatio = useLayoutStore((state) => state.setDetailRatio);
   const persistDetail = useLayoutStore((state) => state.persistDetail);
   const resizing = useRef(false);
+  const [showBackTop, setShowBackTop] = useState(false);
 
   const stopResize = useCallback(() => {
     if (!resizing.current) return;
@@ -78,7 +80,16 @@ export function CommitGraph({ worktreePath, rev }: { worktreePath: string; rev?:
   useEffect(() => {
     virtualizer.scrollToOffset(0);
     scrollRef.current?.scrollTo({ top: 0 });
+    setShowBackTop(false);
   }, [worktreePath, virtualizer]);
+
+  const handleScroll = useCallback(() => {
+    setShowBackTop((scrollRef.current?.scrollTop ?? 0) > 500);
+  }, []);
+
+  const scrollToTop = useCallback(() => {
+    scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   // 车道的总列数取已加载提交的最大值；翻页导致变宽时文字整体右移，但列本身稳定。
   const graphWidth = useMemo(() => {
@@ -129,7 +140,7 @@ export function CommitGraph({ worktreePath, rev }: { worktreePath: string; rev?:
 
   return (
     <div className="commit-graph" ref={containerRef}>
-      <div className="commit-graph__list" ref={scrollRef}>
+      <div className="commit-graph__list" ref={scrollRef} onScroll={handleScroll}>
         <div className="commit-graph__canvas" style={{ height: virtualizer.getTotalSize() }}>
           {virtualItems.map((item) => {
             const commit = commits[item.index];
@@ -164,6 +175,18 @@ export function CommitGraph({ worktreePath, rev }: { worktreePath: string; rev?:
           )}
         </div>
       </div>
+
+      {showBackTop && (
+        <Tooltip title={t('graph.backToTop')}>
+          <Button
+            className="graph-back-top"
+            shape="circle"
+            icon={<VerticalAlignTopOutlined />}
+            style={{ bottom: selected ? `calc(${(detailRatio * 100).toFixed(2)}% + 12px)` : 16 }}
+            onClick={scrollToTop}
+          />
+        </Tooltip>
+      )}
 
       {selected && (
         <div

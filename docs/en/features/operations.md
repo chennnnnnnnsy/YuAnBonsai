@@ -101,6 +101,8 @@ Frontend `MergeEditor`:
 | `stash_pop` | `git stash pop stash@{n}` | The stash is deleted only on success |
 | `stash_drop` | `git stash drop stash@{n}` | Irreversible |
 
+Batch deletion is handled by `StashManagerModal`: after selecting, the frontend calls `stash_drop` **in descending index order**; deleting `#0` first would shift `#1` down and drop the wrong entry. The entry point is the manage icon on the right of the 「贮藏」 (Stashes) group in the sidebar.
+
 When reading stash contents, remember that **untracked files are in the third parent**: `stash_files` additionally compares "empty tree → index tree" to add an `untracked` entry; `stash_file_diff` falls back to `stash@{n}^3` when the first-parent diff is empty.
 
 ## Network operations

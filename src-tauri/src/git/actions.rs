@@ -181,6 +181,15 @@ fn map_network_error(error: AppError) -> AppError {
             "PUSH_NO_UPSTREAM",
             "当前分支没有上游分支：请先在终端执行 git push -u origin <branch>",
         ))
+    } else if haystack.contains("! [rejected]")
+        || haystack.contains("non-fast-forward")
+        || haystack.contains("fetch first")
+        || haystack.contains("remote contains work")
+    {
+        Some((
+            "REMOTE_OUT_OF_DATE",
+            "远程分支有更新，请先拉取（Pull）后再推送",
+        ))
     } else if haystack.contains("not possible to fast-forward")
         || haystack.contains("diverging branches")
         || haystack.contains("would be overwritten by merge")
@@ -398,6 +407,14 @@ mod tests {
                 "PUSH_NO_UPSTREAM",
             ),
             ("fatal: Authentication failed for 'https://example.com/'", "AUTH_REQUIRED"),
+            (
+                "! [rejected]        main -> main (non-fast-forward)\nerror: failed to push some refs",
+                "REMOTE_OUT_OF_DATE",
+            ),
+            (
+                "! [rejected]        main -> main (fetch first)\nhint: Updates were rejected because the remote contains work that you do not have locally.",
+                "REMOTE_OUT_OF_DATE",
+            ),
             (
                 "fatal: Not possible to fast-forward, aborting.",
                 "PULL_NOT_FAST_FORWARD",

@@ -35,3 +35,19 @@ export function normalizeError(error: unknown): AppErrorPayload {
 export function formatErrorDetail(payload: AppErrorPayload): string {
   return payload.detail ? `${payload.message}\n${payload.detail}` : payload.message;
 }
+
+/**
+ * 少数后端错误码需要前端按当前语言重新表述（后端只给中文兜底文案）。
+ * 没有映射时回落到后端 message，保持「绝不吞掉 Git 提示」的原则。
+ */
+const CODE_KEYS: Record<string, string> = {
+  REMOTE_OUT_OF_DATE: 'error.remoteOutOfDate',
+};
+
+export function errorText(
+  payload: AppErrorPayload,
+  t: (key: string, vars?: Record<string, string | number>) => string,
+): string {
+  const key = CODE_KEYS[payload.code];
+  return key ? t(key) : payload.message;
+}

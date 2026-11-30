@@ -101,6 +101,8 @@ rebase 的 ours/theirs 与直觉相反，所以标签必须由后端给，前端
 | `stash_pop` | `git stash pop stash@{n}` | 成功才会删除该贮藏 |
 | `stash_drop` | `git stash drop stash@{n}` | 不可恢复 |
 
+批量删除由 `StashManagerModal` 完成：勾选后前端按 **index 降序** 逐个调用 `stash_drop`，否则删掉 `#0` 之后 `#1` 会变成 `#0`、后续条目会删错。入口在左栏「贮藏」分组右侧的管理图标。
+
 读取贮藏内容时注意 **未跟踪文件在第三父提交**：`stash_files` 会额外比较「空树 → 索引树」补一条 `untracked`；`stash_file_diff` 在第一父 diff 为空时回落到 `stash@{n}^3`。
 
 ## 网络操作

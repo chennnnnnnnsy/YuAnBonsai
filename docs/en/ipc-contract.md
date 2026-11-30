@@ -14,6 +14,7 @@ Argument names are camelCase on the JS side, and Tauri maps them automatically t
 | `get_worktrees` | `repoPath` | `WorktreeInfo[]` | Parsed from porcelain; the first entry is the main worktree |
 | `get_branches` | `worktreePath` | `BranchList` | Local/remote/tags; the current local branch is pinned to the top |
 | `get_commit_graph` | `worktreePath`, `limit`, `offset`, `rev?` | `CommitNode[]` | `rev` looks like `refs/remotes/origin/main`; HEAD is used when omitted |
+| `watch_worktree` | `path` | `()` | Starts (or replaces) the file watcher for the current worktree |
 
 `limit` defaults to 200 and is capped at 1000 (clamped by the backend). Pagination uses `offset`; each page re-walks the graph from HEAD (or `rev`).
 
@@ -102,6 +103,17 @@ The frontend always passes `noFf: true` to `merge_branch` (keeping the merge com
 | `save_open_with` | `entries` | `AppSettings` |
 | `open_path_with` | `entry`, `path` | `()` |
 
+## Events (backend → frontend)
+
+The file watcher (`src-tauri/src/watcher.rs`, `notify` crate) emits two events:
+
+| Event | Trigger | Frontend behavior |
+| --- | --- | --- |
+| `workspace://files-changed` | Files created/modified/deleted inside the worktree (ignores `node_modules`, `target`, `dist`, `.git` and editor temp files) | Debounced 250ms, then `useWorkspaceStore.refresh()` |
+| `workspace://repo-changed` | `.git/HEAD` or `.git/refs` changed (external commit / checkout / reset) | Refreshes HEAD and branches and calls `notifyRepoChanged()` so the graph reloads; if a local branch is selected, it follows the new HEAD |
+
+Regaining window focus triggers one extra status refresh as a fallback for missed watcher events.
+
 ## Error Codes
 
 Error codes are used for frontend branch decisions; `detail` holds the raw stderr / libgit2 information, which can be displayed directly or collapsed.
@@ -115,7 +127,7 @@ Error codes are used for frontend branch decisions; `detail` holds the raw stder
 | Commit/staging | `COMMIT_MESSAGE_EMPTY`, `NOTHING_TO_COMMIT`, `COMMIT_NOT_FOUND`, `INVALID_COMMIT_HASH`, `DISCARD_FAILED`, `STASH_EMPTY`, `STASH_NOT_FOUND` |
 | Checkout | `CHECKOUT_CONFLICT`, `LOCAL_CHANGES_OVERWRITTEN` |
 | Operation | `OPERATION_IN_PROGRESS`, `NO_OPERATION`, `UNRESOLVED_CONFLICTS`, `SYNC_CONFLICT`, `UNSUPPORTED_OPERATION`, `NOT_CONFLICTED` |
-| Sync | `AUTH_REQUIRED`, `PUSH_NO_UPSTREAM`, `PULL_NOT_FAST_FORWARD`, `REMOTE_NOT_FOUND`, `NETWORK_UNREACHABLE`, `NETWORK_FAILED` |
+| Sync | `AUTH_REQUIRED`, `PUSH_NO_UPSTREAM`, `PULL_NOT_FAST_FORWARD`, `REMOTE_OUT_OF_DATE`, `REMOTE_NOT_FOUND`, `NETWORK_UNREACHABLE`, `NETWORK_FAILED` |
 | Project/config | `PROJECT_NOT_FOUND`, `PROJECT_NOT_MAIN`, `TARGET_EXISTS`, `CLONE_FAILED`, `CONFIG_UNAVAILABLE`, `CONFIG_WRITE_FAILED`, `SETTINGS_SERIALIZE_FAILED` |
 | Other | `OPEN_WITH_FAILED`, `DIRTY_WORKTREE` |
 

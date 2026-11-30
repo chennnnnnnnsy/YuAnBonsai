@@ -25,6 +25,7 @@
 │    ├── git/repo.rs graph.rs status.rs merge.rs   ← git2（只读）          │
 │    ├── git/actions.rs sync.rs branch_ops.rs worktree.rs ← git CLI（写）  │
 │    ├── projects.rs settings.rs open_with.rs      ← 配置与系统集成        │
+│    ├── watcher.rs                                ← 文件监听（notify）    │
 │    └── error.rs（AppError 统一错误）                                    │
 └───────────────────────────────────────────────────────────────────────┘
 ```
@@ -74,6 +75,7 @@ src-tauri/src/
   projects.rs           # projects.json（appConfigDir）
   settings.rs           # settings.json（分栏比例、详情高度、打开目录列表）
   open_with.rs          # 外部编辑器/终端检测与启动
+  watcher.rs            # 工作区文件监听，向前端发 files/repo 变更事件
   git/                  # 见上表
 docs/                   # 本文档
 ```

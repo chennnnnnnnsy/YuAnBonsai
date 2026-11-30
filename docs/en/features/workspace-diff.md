@@ -53,7 +53,7 @@ Rules:
 | --- | --- |
 | Row click | Embedded **single-pane** `DiffView` on the right (unified, `@@` header + line numbers + signs) |
 | End of a staged row | 「取消暂存」 (Unstage) button + 「两栏对比」 (side-by-side compare) icon (opens `DiffModal`) |
-| End of an unstaged row | 「暂存」 (Stage) button + 「两栏对比」 (side-by-side compare) icon |
+| End of an unstaged row | 「暂存」 (Stage) button + 「两栏对比」 (side-by-side compare) icon + a red 「丢弃」 (Discard) icon (`modal.confirm`, red warning that the change is unrecoverable) |
 | End of a conflict row / row click | Opens the three-pane `MergeModal` (`MergeEditor`, 1280 wide) |
 | Right side of the conflict group header | Continue / Skip (rebase only) / Abort (Popconfirm warns that resolved conflicts will be discarded) |
 | Staged group header | Unstage All icon |

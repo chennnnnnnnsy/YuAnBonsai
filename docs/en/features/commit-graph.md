@@ -109,6 +109,7 @@ useVirtualizer({
 - Each row is absolutely positioned via `translateY(start)`.
 - Switching worktrees calls `scrollToOffset(0)` and resets the detail panel.
 - Scrolling to the 12th row from the bottom triggers `loadMore()`.
+- Past 500px of scroll a floating 「回到顶部」 (Back to top) button appears at the bottom-right (`graph-back-top`); it moves above the detail overlay when that panel is open.
 
 ### Per-row SVG
 

@@ -32,6 +32,7 @@ interface WorkspaceState {
   stashApply(index: number): Promise<AppErrorPayload | null>;
   stashPop(index: number): Promise<AppErrorPayload | null>;
   stashDrop(index: number): Promise<AppErrorPayload | null>;
+  stashDropMany(indices: number[]): Promise<AppErrorPayload | null>;
   /** 合并 / 变基 / 检出后调用：推进 revision 让提交历史重拉，并刷新文件列表 */
   notifyRepoChanged(): void;
 }
@@ -208,6 +209,23 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       await get().refresh();
       return null;
     } catch (error) {
+      return normalizeError(error);
+    }
+  },
+
+  stashDropMany: async (indices) => {
+    const path = worktreePath();
+    if (!path) return { code: 'INVALID_ARGUMENT', message: '请先打开一个仓库' };
+    // stash 编号随删除前移，必须从大到小删，否则会删错条目。
+    const ordered = [...new Set(indices)].sort((a, b) => b - a);
+    try {
+      for (const index of ordered) {
+        await workspaceApi.stashDrop(path, index);
+      }
+      await get().refresh();
+      return null;
+    } catch (error) {
+      await get().refresh();
       return normalizeError(error);
     }
   },

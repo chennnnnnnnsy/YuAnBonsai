@@ -247,3 +247,8 @@ export const settingsApi = {
   saveCommitDetailRatio: (ratio: number): Promise<AppSettings> =>
     invoke<AppSettings>('save_commit_detail_ratio', { ratio }),
 };
+
+/** 工作区文件监听：外部编辑器改文件、终端里 commit/checkout 时刷新界面。 */
+export const watcherApi = {
+  watchWorktree: (path: string): Promise<void> => invoke<void>('watch_worktree', { path }),
+};

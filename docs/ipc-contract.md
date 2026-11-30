@@ -14,6 +14,7 @@
 | `get_worktrees` | `repoPath` | `WorktreeInfo[]` | porcelain 解析，第一项是主工作区 |
 | `get_branches` | `worktreePath` | `BranchList` | 本地/远程/标签；本地当前分支置顶 |
 | `get_commit_graph` | `worktreePath`、`limit`、`offset`、`rev?` | `CommitNode[]` | `rev` 形如 `refs/remotes/origin/main`；不传则走 HEAD |
+| `watch_worktree` | `path` | `()` | 启动/替换当前工作区的文件监听；重复调用会替换旧监听 |
 
 `limit` 默认 200、最大 1000（后端 clamp）。分页用 `offset`，每次从 HEAD（或 `rev`）重新走图。
 
@@ -102,6 +103,17 @@
 | `save_open_with` | `entries` | `AppSettings` |
 | `open_path_with` | `entry`、`path` | `()` |
 
+## 事件（后端 → 前端）
+
+文件监听（`src-tauri/src/watcher.rs`，`notify` crate）向前端发两个事件：
+
+| 事件 | 触发 | 前端行为 |
+| --- | --- | --- |
+| `workspace://files-changed` | 工作区内文件新增/修改/删除（忽略 `node_modules`、`target`、`dist`、`.git`、编辑器临时文件） | 250ms 防抖后 `useWorkspaceStore.refresh()` |
+| `workspace://repo-changed` | `.git/HEAD`、`.git/refs` 变化（外部 commit / checkout / reset） | 刷新 HEAD 与分支，并 `notifyRepoChanged()` 让提交历史重拉；若当前选中项是本地分支，跟随 HEAD 更新 |
+
+窗口重新获得焦点时会额外刷新一次文件状态，作为 watcher 丢事件的兜底。
+
 ## 错误码
 
 错误码用于前端分支判断，`detail` 里是原始 stderr / libgit2 信息，可直接展示或折叠。
@@ -115,7 +127,7 @@
 | 提交/暂存 | `COMMIT_MESSAGE_EMPTY`、`NOTHING_TO_COMMIT`、`COMMIT_NOT_FOUND`、`INVALID_COMMIT_HASH`、`DISCARD_FAILED`、`STASH_EMPTY`、`STASH_NOT_FOUND` |
 | 检出 | `CHECKOUT_CONFLICT`、`LOCAL_CHANGES_OVERWRITTEN` |
 | 操作 | `OPERATION_IN_PROGRESS`、`NO_OPERATION`、`UNRESOLVED_CONFLICTS`、`SYNC_CONFLICT`、`UNSUPPORTED_OPERATION`、`NOT_CONFLICTED` |
-| 同步 | `AUTH_REQUIRED`、`PUSH_NO_UPSTREAM`、`PULL_NOT_FAST_FORWARD`、`REMOTE_NOT_FOUND`、`NETWORK_UNREACHABLE`、`NETWORK_FAILED` |
+| 同步 | `AUTH_REQUIRED`、`PUSH_NO_UPSTREAM`、`PULL_NOT_FAST_FORWARD`、`REMOTE_OUT_OF_DATE`、`REMOTE_NOT_FOUND`、`NETWORK_UNREACHABLE`、`NETWORK_FAILED` |
 | 项目/配置 | `PROJECT_NOT_FOUND`、`PROJECT_NOT_MAIN`、`TARGET_EXISTS`、`CLONE_FAILED`、`CONFIG_UNAVAILABLE`、`CONFIG_WRITE_FAILED`、`SETTINGS_SERIALIZE_FAILED` |
 | 其他 | `OPEN_WITH_FAILED`、`DIRTY_WORKTREE` |
 
