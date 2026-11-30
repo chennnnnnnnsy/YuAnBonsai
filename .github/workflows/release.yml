@@ -15,17 +15,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-13
-            label: macOS Intel
-            target: x86_64-apple-darwin
-            args: --target x86_64-apple-darwin --bundles dmg,app
-          # GitHub 托管的 arm64 macOS runner 在当前账号下不可用
-          # （macos-14 报 "configuration 'macos-14-arm64-us-default' is not supported"），
-          # 因此在 Intel runner 上交叉编译 arm64 产物。
-          - platform: macos-13
-            label: macOS Apple Silicon
-            target: aarch64-apple-darwin
-            args: --target aarch64-apple-darwin --bundles dmg,app
+          # macOS 不在 CI 里构建：该账号拿不到 GitHub 托管的 macOS runner
+          # （macos-14 报 "configuration 'macos-14-arm64-us-default' is not supported"，
+          # macos-13 长期排队）。mac 资产由 `pnpm release --local-only` 在本机出。
           - platform: ubuntu-22.04
             label: Linux x64
             target: ''
@@ -36,10 +28,6 @@ jobs:
             args: --bundles nsis,msi
 
     runs-on: ${{ matrix.platform }}
-    # GitHub 托管的 macOS runner 在当前账号下不可用（macos-13 长期无 runner）。
-    # 默认跳过 macOS，产物用 release-config/release.mjs --local-only 在本地出；
-    # 若以后有了可用的 macOS runner，在仓库 Variables 里设置 ENABLE_MACOS=true 即可启用。
-    if: matrix.platform != 'macos-13' || vars.ENABLE_MACOS == 'true'
 
     steps:
       - name: Checkout

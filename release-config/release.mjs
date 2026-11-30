@@ -8,7 +8,17 @@
 // 配置说明见 release-config/README.md 与 docs/dev-guide.md「发布」。
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -271,6 +281,33 @@ function platformAssets(config, platform) {
   return (config.assets?.[platform] ?? []).map((item) => path.resolve(ROOT, item));
 }
 
+/**
+ * 用 hdiutil 生成 DMG：目录里放 .app 和指向 /Applications 的软链。
+ * 不走 AppleScript，因此不依赖 Finder 是否可用（避免 -1712 超时）。
+ */
+function createDmg(appPath, dmgPath) {
+  const stage = mkdtempSync(path.join(tmpdir(), 'yuanbonsai-dmg-'));
+  try {
+    cpSync(appPath, path.join(stage, path.basename(appPath)), { recursive: true });
+    symlinkSync('/Applications', path.join(stage, 'Applications'));
+    rmSync(dmgPath, { force: true });
+    mkdirSync(path.dirname(dmgPath), { recursive: true });
+    run('hdiutil', [
+      'create',
+      '-volname',
+      'YuAnBonsai',
+      '-srcfolder',
+      stage,
+      '-ov',
+      '-format',
+      'UDZO',
+      dmgPath,
+    ]);
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
+
 function buildLocal(config, opts) {
   const entries = Object.entries(config.build).filter(([, spec]) => spec.mode === 'local');
   if (entries.length === 0) {
@@ -286,14 +323,53 @@ function buildLocal(config, opts) {
     step(`构建 ${platform}（${spec.target}）`);
     if (!opts.skipBuild) {
       run('rustup', ['target', 'add', spec.target], { allowFail: true });
+      const wanted = (spec.bundles ?? 'dmg,app')
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+      const wantsDmg = wanted.includes('dmg');
+      // Tauri 自带的 dmg 打包会用 AppleScript 让 Finder 排版，锁屏或 Finder 忙时会
+      // 报 -1712（AppleEvent 超时）。这里只让 Tauri 出 .app，DMG 用 hdiutil 自己封。
+      const tauriBundles = wantsDmg
+        ? wanted.filter((item) => item !== 'dmg').concat(wanted.includes('app') ? [] : ['app'])
+        : wanted;
       run('pnpm', [
         'tauri',
         'build',
         '--target',
         spec.target,
         '--bundles',
-        spec.bundles ?? 'dmg,app',
+        tauriBundles.join(',') || 'app',
       ]);
+      if (wantsDmg && !opts.skipBuild && DRY_RUN) {
+        warn('dry-run：跳过 hdiutil 封装 DMG');
+      } else if (wantsDmg && !opts.skipBuild) {
+        const dmgAsset = platformAssets(config, platform).find((asset) => asset.endsWith('.dmg'));
+        if (!dmgAsset) {
+          fail(`${platform} 需要 dmg，但 assets.${platform} 里没有 .dmg 产物路径`);
+        }
+        const appDir = path.join(
+          ROOT,
+          'src-tauri',
+          'target',
+          spec.target,
+          'release',
+          'bundle',
+          'macos',
+        );
+        const productName = JSON.parse(
+          readFileSync(path.join(ROOT, 'src-tauri', 'tauri.conf.json'), 'utf8'),
+        ).productName;
+        const apps = existsSync(appDir)
+          ? readdirSync(appDir).filter(
+              (name) => name.endsWith('.app') && (!productName || name === `${productName}.app`),
+            )
+          : [];
+        if (apps.length !== 1) {
+          fail(`找不到唯一的 .app（${appDir}：${apps.join(', ') || '空'}）`);
+        }
+        createDmg(path.join(appDir, apps[0]), dmgAsset);
+      }
     }
     const assets = platformAssets(config, platform);
     if (assets.length === 0) warn(`配置里没有 assets.${platform}，无法核对产物`);
