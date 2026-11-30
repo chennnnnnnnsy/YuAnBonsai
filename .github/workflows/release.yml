@@ -36,6 +36,10 @@ jobs:
             args: --bundles nsis,msi
 
     runs-on: ${{ matrix.platform }}
+    # GitHub 托管的 macOS runner 在当前账号下不可用（macos-13 长期无 runner）。
+    # 默认跳过 macOS，产物用 release-config/release.mjs --local-only 在本地出；
+    # 若以后有了可用的 macOS runner，在仓库 Variables 里设置 ENABLE_MACOS=true 即可启用。
+    if: matrix.platform != 'macos-13' || vars.ENABLE_MACOS == 'true'
 
     steps:
       - name: Checkout

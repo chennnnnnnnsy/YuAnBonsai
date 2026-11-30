@@ -69,7 +69,7 @@ pnpm release                    # 等价于 node release-config/release.mjs
 
 ## 注意
 
-- **macOS CI runner 在本仓库不可用**（`macos-14` 报 `configuration not supported`，`macos-13` 长时间排队），所以 macOS 资产用本机 `--local-only` 出，Windows/Linux 走 CI。
+- **macOS CI runner 在本仓库不可用**（`macos-14` 报 `configuration not supported`，`macos-13` 长时间排队），workflow 里的 macOS job 默认跳过（`if: matrix.platform != 'macos-13' || vars.ENABLE_MACOS == 'true'`），所以 macOS 资产用本机 `--local-only` 出，Windows/Linux 走 CI。
 - 只跑 `pnpm release`（不带 `--ci`）时，配置里 `mode: "ci"` 的资产不会被生产，核对阶段会报缺失并以非零退出——这是预期行为，用于提醒你资产不齐。
 - 版本号、tag、资产文件名三者必须同步；核对只看文件名，改名后记得同步 `assets`。
 - `release-macos.sh` 只构建并上传 macOS DMG，不读配置；新流程请用 `release.mjs`。
@@ -95,4 +95,4 @@ Run `node release-config/release.mjs --sync-version` first to write the configur
 
 The script preflights the repo and versions, builds local targets, optionally triggers `release.yml`, creates or updates the release, uploads local artifacts, then verifies every declared asset exists remotely.
 
-Note: GitHub-hosted macOS runners are unavailable in this repository, so macOS artifacts are built locally; Windows/Linux come from CI. Running without `--ci` intentionally fails verification when `mode: "ci"` assets are missing.
+Note: GitHub-hosted macOS runners are unavailable in this repository, so the workflow gates the macOS jobs behind the `ENABLE_MACOS` repository variable (skipped by default) and macOS artifacts are built locally; Windows/Linux come from CI. Running without `--ci` intentionally fails verification when `mode: "ci"` assets are missing.
