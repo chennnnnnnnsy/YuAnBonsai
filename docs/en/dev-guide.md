@@ -29,7 +29,7 @@ cargo fmt && cargo clippy --all-targets
 - When killing leftover processes, find them by binary name; do not kill only the pnpm wrapper process: `ps -axo pid,command | grep target/debug/yuanbonsai`.
 - Rust dependencies are written to `~/.cargo`. Running cargo in a sandbox/restricted environment hangs silently and reports `Operation not permitted (os error 1)`; use full permissions or configure a China mirror first (the sparse mirror in `~/.cargo/config.toml`).
 
-## Releasing the macOS builds
+## Manually packaging macOS builds (legacy script)
 
 GitHub-hosted macOS runners are unavailable to this account (`macos-14` reports "configuration not supported" and `macos-13` stays queued), so macOS artifacts are released locally with a script:
 
@@ -41,6 +41,8 @@ scripts/release-macos.sh --targets x64   # Intel only
 ```
 
 The script installs any missing Rust target, builds both DMGs, mounts each one to verify architecture / bundle identifier / ad-hoc signature, then runs `gh release upload --clobber`. It requires `gh auth login` and an existing release for the tag (created by the CI Linux/Windows jobs, or manually with `gh release create`).
+
+Prefer [`scripts/release.mjs`](#release) for new releases: it reads a config file, checks the three version numbers and verifies that every declared asset exists. This shell script remains as a shortcut when only the macOS artifacts need rebuilding.
 
 ## Testing strategy
 
@@ -88,6 +90,35 @@ The script installs any missing Rust target, builds both DMGs, mounts each one t
 - The frontend does no code splitting; the bundle is about 950 kB (about 303 kB gzipped).
 - "Open directory" is implemented per platform: macOS uses `open -Ra` plus `Terminal.app`; Windows uses `where` plus the common `%LOCALAPPDATA%` / `%ProgramFiles%` locations, with `wt` as the default terminal; Linux uses `which` plus `/usr/bin` and `/snap/bin`, with `gnome-terminal` as the default terminal. Tools that cannot be detected are hidden from the menu.
 - Not implemented: interactive rebase (squash/reword), UI for cherry-pick/revert (the backend can detect the state), credential management for multiple remotes, and submodules.
+
+## Release
+
+Releases are driven by `scripts/release.mjs`, which reads `release.json` (template: `release.example.json`; `release.local.json` is git-ignored).
+
+Configuration:
+
+| Field | Meaning |
+| --- | --- |
+| `tag` | e.g. `v0.2.0`; must match the versions in `package.json`, `tauri.conf.json` and `Cargo.toml` |
+| `name` | Release title |
+| `draft` / `prerelease` | Draft / prerelease flags |
+| `notes.zh` / `notes.en` | Markdown paths; the script joins them as Chinese → `---` → English |
+| `build.<platform>` | `mode: local` builds locally with `pnpm tauri build`; `mode: ci` is produced by GitHub Actions |
+| `assets.<platform>` | File names that must exist on the release (relative paths for local builds, bare names for CI outputs) |
+
+Commands:
+
+```bash
+node scripts/release.mjs --dry-run          # validate config, versions, notes, artifacts only
+node scripts/release.mjs --skip-build       # reuse artifacts, only update the release and upload
+node scripts/release.mjs --local-only       # only platforms with mode=local (macOS)
+node scripts/release.mjs --ci               # also trigger release.yml and wait for all platforms
+pnpm release                                # same as node scripts/release.mjs
+```
+
+Flow: preflight (clean tree, `gh` auth, version match, non-empty notes) → local builds with artifact checks → optional CI run → create/update release → upload local artifacts → verify every declared asset exists remotely (non-zero exit on any missing asset).
+
+Note: macOS jobs are unavailable on GitHub-hosted runners in this repository (`macos-14` reports `configuration not supported`, `macos-13` never gets a runner), so macOS artifacts are produced locally with `--local-only` while Windows/Linux come from CI. `scripts/release-macos.sh` is the earlier macOS-only script and is kept for reference.
 
 ## Commit and documentation conventions
 

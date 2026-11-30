@@ -29,7 +29,7 @@ cargo fmt && cargo clippy --all-targets
 - 杀掉残留进程时按二进制名找，不要只杀 pnpm 包装进程：`ps -axo pid,command | grep target/debug/yuanbonsai`。
 - Rust 依赖写 `~/.cargo`。在沙箱/受限环境里跑 cargo 会静默卡住，报 `Operation not permitted (os error 1)`；用完整权限或先配好国内镜像（`~/.cargo/config.toml` 的 sparse 镜像）。
 
-## 发布 macOS 安装包
+## 手动打包 macOS 安装包（旧脚本）
 
 GitHub 托管的 macOS runner 在当前账号下不可用（`macos-14` 报 configuration not supported、`macos-13` 长时间排队），所以 macOS 产物在本地用脚本发布：
 
@@ -41,6 +41,8 @@ scripts/release-macos.sh --targets x64   # 只出 Intel 包
 ```
 
 脚本会：装缺失的 Rust target → 分别构建两个 DMG → 挂载校验架构 / Bundle Identifier / ad-hoc 签名 → `gh release upload --clobber`。前置是 `gh auth login` 且该 tag 的 Release 已存在（由 CI 的 Linux/Windows job 创建，或手动 `gh release create`）。
+
+新的发布流程请用 [`scripts/release.mjs`](#发布)（读配置文件、校验三处版本、核对资产齐全），本脚本仅作为「只想补 macOS 包」的快捷方式保留。
 
 ## 测试策略
 
@@ -88,6 +90,35 @@ scripts/release-macos.sh --targets x64   # 只出 Intel 包
 - 前端未做 code splitting，产物约 950 kB（gzip 约 303 kB）。
 - 「打开目录」按平台实现：macOS 用 `open -Ra` + `Terminal.app`；Windows 用 `where` 和 `%LOCALAPPDATA%`/`%ProgramFiles%` 常见路径，终端默认 `wt`；Linux 用 `which` 和 `/usr/bin`、`/snap/bin`，终端默认 `gnome-terminal`。检测不到的工具不会出现在下拉里。
 - 未实现：交互式 rebase（squash/reword）、cherry-pick/revert 的 UI（后端能识别状态）、多个远程的凭据管理、子模块。
+
+## 发布
+
+发布由 `scripts/release.mjs` 驱动，配置文件默认 `release.json`（模板见 `release.example.json`，`release.local.json` 已被 `.gitignore` 忽略）。
+
+配置字段：
+
+| 字段 | 说明 |
+| --- | --- |
+| `tag` | 形如 `v0.2.0`，必须与 `package.json`、`tauri.conf.json`、`Cargo.toml` 三处版本号一致 |
+| `name` | Release 标题 |
+| `draft` / `prerelease` | 是否草稿 / 预发布 |
+| `notes.zh` / `notes.en` | 发布说明 Markdown 路径，脚本按「中文 → `---` → English」拼接 |
+| `build.<platform>` | `mode: local` 走本机 `pnpm tauri build`；`mode: ci` 由 GitHub Actions 产出 |
+| `assets.<platform>` | 该平台必须出现在 Release 上的文件名（本地产物写相对路径，CI 产物写文件名） |
+
+常用命令：
+
+```bash
+node scripts/release.mjs --dry-run          # 只校验配置、版本、notes 与产物，不改远端
+node scripts/release.mjs --skip-build       # 复用已有产物，只更新 Release 与上传
+node scripts/release.mjs --local-only       # 只处理 mode=local（macOS），不触发 CI
+node scripts/release.mjs --ci               # 额外触发 release.yml 并等待四平台完成
+pnpm release                                # 等价于 node scripts/release.mjs
+```
+
+脚本行为：预检（工作区干净、`gh` 登录、三处版本一致、notes 非空）→ 本机构建并校验产物 → 可选触发 CI → 创建/更新 Release → 上传本地产物 → 核对远端资产是否齐全，缺任何一个都会非零退出。
+
+注意：本仓库的 macOS 任务在 GitHub 托管 runner 上不可用（`macos-14` 报 `configuration not supported`，`macos-13` 长时间无 runner），所以 macOS 资产用 `--local-only` 本机出，Windows/Linux 由 CI 出；`scripts/release-macos.sh` 是早期只做 macOS 的版本，保留但新流程请用 `release.mjs`。
 
 ## 提交与文档约定
 

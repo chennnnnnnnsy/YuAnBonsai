@@ -1,0 +1,34 @@
+{
+  "tag": "v0.1.0",
+  "name": "YuAnBonsai v0.1.0",
+  "draft": false,
+  "prerelease": false,
+  "notes": {
+    "zh": "release-notes/v0.1.0.zh.md",
+    "en": "release-notes/v0.1.0.en.md"
+  },
+  "build": {
+    "macos-x64": {
+      "mode": "local",
+      "target": "x86_64-apple-darwin",
+      "bundles": "dmg,app"
+    },
+    "macos-arm64": {
+      "mode": "local",
+      "target": "aarch64-apple-darwin",
+      "bundles": "dmg,app"
+    },
+    "windows-x64": { "mode": "ci" },
+    "linux-x64": { "mode": "ci" }
+  },
+  "assets": {
+    "macos-x64": [
+      "src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/YuAnBonsai_0.1.0_x64.dmg"
+    ],
+    "macos-arm64": [
+      "src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/YuAnBonsai_0.1.0_aarch64.dmg"
+    ],
+    "windows-x64": ["YuAnBonsai_0.1.0_x64-setup.exe", "YuAnBonsai_0.1.0_x64_en-US.msi"],
+    "linux-x64": ["YuAnBonsai_0.1.0_amd64.deb", "YuAnBonsai_0.1.0_amd64.AppImage"]
+  }
+}
