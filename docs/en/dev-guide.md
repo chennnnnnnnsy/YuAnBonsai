@@ -93,7 +93,7 @@ Prefer [`release-config/release.mjs`](#release) for new releases: it reads a con
 
 ## Release
 
-Everything release-related (script, template, notes) lives in `release-config/` (see its `README.md`). The main script is `release-config/release.mjs`, which reads `release-config/release.json` (template: `release-config/release.example.json`; `release-config/release.local.json` is git-ignored).
+Everything release-related (script, template, notes) lives in `release-config/` (see its `README.md`). The main script is `release-config/release.mjs`, which reads `release-config/release.json` (`release-config/release.local.json` is git-ignored).
 
 Configuration:
 
@@ -115,6 +115,8 @@ node release-config/release.mjs --local-only       # only platforms with mode=lo
 node release-config/release.mjs --ci               # also trigger release.yml and wait for all platforms
 pnpm release                                # same as node release-config/release.mjs
 ```
+
+If the versions do not match, run `node release-config/release.mjs --sync-version` first; it writes the configured version into `package.json`, `tauri.conf.json` and `Cargo.toml`. Commit the result, then release.
 
 Flow: preflight (clean tree, `gh` auth, version match, non-empty notes) → local builds with artifact checks → optional CI run → create/update release → upload local artifacts → verify every declared asset exists remotely (non-zero exit on any missing asset).
 

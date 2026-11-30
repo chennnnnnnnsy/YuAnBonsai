@@ -1,7 +1,7 @@
 {
   "name": "yuanbonsai",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "YuAnBonsai — a cross-platform Git desktop client built with Tauri 2 + Rust + React",
   "scripts": {

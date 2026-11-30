@@ -7,8 +7,7 @@ release-config/
 ├── README.md                 # 本文件
 ├── release.mjs               # 主发布脚本（Node，零依赖）
 ├── release-macos.sh          # 旧脚本：只补 macOS 两个 DMG
-├── release.example.json      # 配置模板
-├── release.json              # 你的实际配置（自行创建，可入库）
+├── release.json              # 发布配置（入库，按需修改）
 ├── release.local.json        # 个人覆盖配置（已被 .gitignore 忽略）
 └── notes/
     ├── zh-CN/<tag>.zh.md
@@ -18,9 +17,9 @@ release-config/
 ## 快速开始
 
 ```bash
-cp release-config/release.example.json release-config/release.json
 # 1. 改 release-config/release.json：tag / name / notes / assets
-# 2. 改三处版本号：package.json、src-tauri/tauri.conf.json、src-tauri/Cargo.toml
+# 2. 同步版本号（写回 package.json、tauri.conf.json、Cargo.toml）
+node release-config/release.mjs --sync-version
 # 3. 写发布说明：release-config/notes/zh-CN/<tag>.zh.md 与 en-US/<tag>.en.md
 # 4. 提交后先演练
 pnpm release --dry-run
@@ -35,6 +34,7 @@ pnpm release --ci             # 或：本机构建 macOS + 触发 CI 出 Windows
 | --- | --- |
 | `tag` | 形如 `v0.2.0`；必须与 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 三处版本号一致（去掉前缀 `v`） |
 | `name` | Release 标题 |
+| `version` | 可选，默认取 `tag` 去掉 `v`；`--sync-version` 会把它写回三处版本文件 |
 | `draft` / `prerelease` | 草稿 / 预发布 |
 | `target` | 可选，创建 tag 时指向的提交（默认当前 HEAD） |
 | `notes.zh` / `notes.en` | 发布说明路径，脚本按「中文 → `---` → English」拼接；`draft: true` 时加草稿提示 |
@@ -56,10 +56,11 @@ pnpm release                    # 等价于 node release-config/release.mjs
 | `--local-only` | 只处理 `mode: "local"` 的平台，不触发 CI |
 | `--ci` | 触发 `release.yml` 并等待四个平台完成 |
 | `--allow-dirty` | 允许工作区有未提交改动（不建议） |
+| `--sync-version` | 按配置把版本号写回 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 后退出，提交后再发布 |
 
 ## 脚本行为
 
-1. **预检**：git 仓库、工作区干净、`gh auth status`、三处版本号、notes 非空。
+1. **预检**：git 仓库、工作区干净、`gh auth status`、三处版本号、notes 非空。版本不一致时会提示先运行 `--sync-version`。
 2. **本机构建**：对每个 `mode: "local"` 的平台 `rustup target add` + `pnpm tauri build --target … --bundles …`，校验产物存在且非空。
 3. **可选 CI**：`--ci` 时确保 tag 已推送，`gh workflow run release.yml --ref <tag>`，轮询并 `gh run watch`。
 4. **创建/更新 Release**：不存在则 `gh release create`，存在则 `gh release edit`。
@@ -80,15 +81,17 @@ pnpm release                    # 等价于 node release-config/release.mjs
 Everything release-related lives here: the script, config template and release notes. The CI workflow stays at `.github/workflows/release.yml` (GitHub only reads that path).
 
 ```bash
-cp release-config/release.example.json release-config/release.json
+node release-config/release.mjs --sync-version
 pnpm release --dry-run       # validate config, versions, notes and artifacts
 pnpm release --local-only    # build macOS locally, upload, verify
 pnpm release --ci            # also trigger CI for Windows/Linux
 ```
 
-Fields: `tag` (must match the three version files), `name`, `draft`, `prerelease`, optional `target`, `notes.{zh,en}` markdown paths, `build.<platform>` with `mode: local|ci`, and `assets.<platform>` listing files that must exist on the release.
+Fields: `tag` (must match the three version files), `name`, `version` (optional, defaults to `tag` without `v`), `draft`, `prerelease`, optional `target`, `notes.{zh,en}` markdown paths, `build.<platform>` with `mode: local|ci`, and `assets.<platform>` listing files that must exist on the release.
 
-Flags: `--config`, `--dry-run`, `--skip-build`, `--local-only`, `--ci`, `--allow-dirty`.
+Flags: `--config`, `--dry-run`, `--skip-build`, `--local-only`, `--ci`, `--allow-dirty`, `--sync-version`.
+
+Run `node release-config/release.mjs --sync-version` first to write the configured version into `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, then commit before releasing.
 
 The script preflights the repo and versions, builds local targets, optionally triggers `release.yml`, creates or updates the release, uploads local artifacts, then verifies every declared asset exists remotely.
 

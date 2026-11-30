@@ -93,7 +93,7 @@ release-config/release-macos.sh --targets x64   # 只出 Intel 包
 
 ## 发布
 
-发布相关的脚本、模板与发布说明都放在 `release-config/`（见该目录的 `README.md`）。主脚本是 `release-config/release.mjs`，配置文件默认 `release-config/release.json`（模板见 `release-config/release.example.json`，`release-config/release.local.json` 已被 `.gitignore` 忽略）。
+发布相关的脚本、模板与发布说明都放在 `release-config/`（见该目录的 `README.md`）。主脚本是 `release-config/release.mjs`，配置文件默认 `release-config/release.json`（`release-config/release.local.json` 已被 `.gitignore` 忽略）。
 
 配置字段：
 
@@ -115,6 +115,8 @@ node release-config/release.mjs --local-only       # 只处理 mode=local（macO
 node release-config/release.mjs --ci               # 额外触发 release.yml 并等待四平台完成
 pnpm release                                # 等价于 node release-config/release.mjs
 ```
+
+版本号不一致时，先执行 `node release-config/release.mjs --sync-version`，它会按配置写回 `package.json`、`tauri.conf.json`、`Cargo.toml`；提交后再发布。
 
 脚本行为：预检（工作区干净、`gh` 登录、三处版本一致、notes 非空）→ 本机构建并校验产物 → 可选触发 CI → 创建/更新 Release → 上传本地产物 → 核对远端资产是否齐全，缺任何一个都会非零退出。
 

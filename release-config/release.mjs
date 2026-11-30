@@ -3,9 +3,9 @@
 //
 // 用法：
 //   node release-config/release.mjs [--config release-config/release.json] [--dry-run] [--skip-build]
-//                            [--local-only] [--ci] [--allow-dirty]
+//                            [--local-only] [--ci] [--allow-dirty] [--sync-version]
 //
-// 配置示例见 release-config/release.example.json；说明见 release-config/README.md 与 docs/dev-guide.md「发布」。
+// 配置说明见 release-config/README.md 与 docs/dev-guide.md「发布」。
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -25,6 +25,7 @@ function parseArgs(argv) {
     localOnly: false,
     ci: false,
     allowDirty: false,
+    syncVersion: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -47,6 +48,9 @@ function parseArgs(argv) {
       case '--allow-dirty':
         opts.allowDirty = true;
         break;
+      case '--sync-version':
+        opts.syncVersion = true;
+        break;
       case '-h':
       case '--help':
         printHelp();
@@ -62,12 +66,13 @@ function parseArgs(argv) {
 function printHelp() {
   console.log(`YuAnBonsai 发布脚本
 
-  --config <path>   配置文件，默认 release-config/release.json
-  --dry-run         只校验并打印将要执行的命令，不改动远端
-  --skip-build      跳过构建，直接使用已有产物
-  --local-only      只处理 mode=local 的平台（macOS），不触发 CI
-  --ci              触发 release.yml 并等待四个平台完成
-  --allow-dirty     允许工作区有未提交改动（不建议）
+  --config <path>    配置文件，默认 release-config/release.json
+  --dry-run          只校验并打印将要执行的命令，不改动远端
+  --skip-build       跳过构建，直接使用已有产物
+  --local-only       只处理 mode=local 的平台（macOS），不触发 CI
+  --ci               触发 release.yml 并等待四个平台完成
+  --allow-dirty      允许工作区有未提交改动（不建议）
+  --sync-version     按配置把版本号写回 package.json / tauri.conf.json / Cargo.toml 后退出
 `);
 }
 
@@ -128,7 +133,7 @@ function capture(cmd, args, opts = {}) {
 // ---------------------------------------------------------------- 配置
 
 function readJson(file) {
-  if (!existsSync(file)) fail(`找不到配置文件 ${path.relative(ROOT, file)}（可从 release-config/release.example.json 复制）`);
+  if (!existsSync(file)) fail(`找不到配置文件 ${path.relative(ROOT, file)}（参考 release-config/README.md 的字段说明创建）`);
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
   } catch (error) {
@@ -143,6 +148,9 @@ function loadConfig(file) {
     problems.push('tag 需形如 v1.2.3（可带 -rc.1）');
   }
   if (!config.name) problems.push('缺少 name');
+  if (config.version && config.version !== config.tag.replace(/^v/, '')) {
+    problems.push(`version（${config.version}）与 tag（${config.tag}）不一致`);
+  }
   if (!config.notes?.zh || !config.notes?.en) problems.push('notes.zh / notes.en 均需提供');
   if (!config.build || typeof config.build !== 'object' || Object.keys(config.build).length === 0) {
     problems.push('build 至少包含一个平台');
@@ -161,6 +169,43 @@ function readVersions() {
   const cargo = readFileSync(path.join(ROOT, 'src-tauri', 'Cargo.toml'), 'utf8');
   const cargoVersion = cargo.match(/^\[package\][\s\S]*?^version\s*=\s*"([^"]+)"/m)?.[1];
   return { package: pkg.version, tauri: tauri.version, cargo: cargoVersion, identifier: tauri.identifier };
+}
+
+
+function syncVersions(config) {
+  const target = config.version ?? config.tag.replace(/^v/, '');
+  step(`同步版本号到 ${target}`);
+
+  const pkgFile = path.join(ROOT, 'package.json');
+  const pkg = readJson(pkgFile);
+  const tauriFile = path.join(ROOT, 'src-tauri', 'tauri.conf.json');
+  const tauri = readJson(tauriFile);
+  const cargoFile = path.join(ROOT, 'src-tauri', 'Cargo.toml');
+  const cargo = readFileSync(cargoFile, 'utf8');
+  const cargoMatch = cargo.match(/^(\[package\][\s\S]*?^version\s*=\s*")([^"]+)(")/m);
+
+  const changes = [];
+  if (pkg.version !== target) changes.push(['package.json', pkg.version, target]);
+  if (tauri.version !== target) changes.push(['src-tauri/tauri.conf.json', tauri.version, target]);
+  if (!cargoMatch) fail('没在 src-tauri/Cargo.toml 的 [package] 段找到 version');
+  if (cargoMatch[2] !== target) changes.push(['src-tauri/Cargo.toml', cargoMatch[2], target]);
+
+  if (changes.length === 0) {
+    ok(`三处版本号已经是 ${target}`);
+    return;
+  }
+  for (const [file, from, to] of changes) info(`${file}：${from} → ${to}`);
+  if (DRY_RUN) {
+    info('dry-run：未写入文件');
+    return;
+  }
+
+  pkg.version = target;
+  writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
+  tauri.version = target;
+  writeFileSync(tauriFile, `${JSON.stringify(tauri, null, 2)}\n`, 'utf8');
+  writeFileSync(cargoFile, cargo.replace(cargoMatch[0], `${cargoMatch[1]}${target}${cargoMatch[3]}`), 'utf8');
+  ok('已写回文件，请提交后再执行发布（tag 需要指向包含这些改动的提交）');
 }
 
 // ---------------------------------------------------------------- 预检
@@ -189,7 +234,10 @@ function preflight(config, opts) {
   if (versions.tauri !== expected) mismatches.push(`tauri.conf.json=${versions.tauri}`);
   if (versions.cargo !== expected) mismatches.push(`Cargo.toml=${versions.cargo}`);
   if (mismatches.length > 0) {
-    fail(`版本号与 tag ${config.tag} 不一致：${mismatches.join('，')}（期望 ${expected}）`);
+    fail(
+      `版本号与 tag ${config.tag} 不一致：${mismatches.join('，')}（期望 ${expected}）\n` +
+        `  可先运行 node release-config/release.mjs --sync-version 自动写回这三处`,
+    );
   }
   ok(`三处版本号一致：${expected}`);
 
@@ -202,6 +250,17 @@ function preflight(config, opts) {
     notes[lang] = text;
   }
   ok(`发布说明就绪：${Object.values(config.notes).join(' / ')}`);
+
+  const version = expected.replace(/\./g, '\\.');
+  const versionPattern = new RegExp(`v?${version}`);
+  for (const [platform, list] of Object.entries(config.assets ?? {})) {
+    for (const relative of list) {
+      const name = path.basename(relative);
+      if (/\d+\.\d+\.\d+/.test(name) && !versionPattern.test(name)) {
+        warn(`资产文件名里的版本号可能不是 ${expected}：${name}（${platform}）`);
+      }
+    }
+  }
 
   return { versions, notes };
 }
@@ -239,7 +298,13 @@ function buildLocal(config, opts) {
     const assets = platformAssets(config, platform);
     if (assets.length === 0) warn(`配置里没有 assets.${platform}，无法核对产物`);
     for (const asset of assets) {
-      if (!existsSync(asset)) fail(`缺少构建产物：${path.relative(ROOT, asset)}`);
+      if (!existsSync(asset)) {
+        if (DRY_RUN) {
+          warn(`dry-run：产物尚未构建（${path.relative(ROOT, asset)}），跳过存在性检查`);
+          continue;
+        }
+        fail(`缺少构建产物：${path.relative(ROOT, asset)}`);
+      }
       const size = statSync(asset).size;
       if (size === 0) fail(`产物为空文件：${path.relative(ROOT, asset)}`);
       ok(`${path.basename(asset)}（${(size / 1024 / 1024).toFixed(2)} MiB）`);
@@ -399,6 +464,11 @@ const config = loadConfig(configPath);
 
 console.log(color.bold(`YuAnBonsai 发布：${config.tag}（${config.name}）`));
 if (DRY_RUN) console.log(color.yellow('dry-run：不会构建、不会改动远端'));
+
+if (opts.syncVersion) {
+  syncVersions(config);
+  process.exit(0);
+}
 
 const { notes } = preflight(config, opts);
 const bodyFile = path.join(mkdtempSync(path.join(tmpdir(), 'yuanbonsai-release-')), 'notes.md');
