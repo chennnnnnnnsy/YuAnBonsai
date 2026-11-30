@@ -2,10 +2,10 @@
 // 配置驱动的 GitHub 发布脚本。
 //
 // 用法：
-//   node scripts/release.mjs [--config release.json] [--dry-run] [--skip-build]
+//   node release-config/release.mjs [--config release-config/release.json] [--dry-run] [--skip-build]
 //                            [--local-only] [--ci] [--allow-dirty]
 //
-// 配置示例见 release.example.json；说明见 docs/dev-guide.md「发布」。
+// 配置示例见 release-config/release.example.json；说明见 release-config/README.md 与 docs/dev-guide.md「发布」。
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function parseArgs(argv) {
   const opts = {
-    config: 'release.json',
+    config: 'release-config/release.json',
     dryRun: false,
     skipBuild: false,
     localOnly: false,
@@ -62,7 +62,7 @@ function parseArgs(argv) {
 function printHelp() {
   console.log(`YuAnBonsai 发布脚本
 
-  --config <path>   配置文件，默认 release.json
+  --config <path>   配置文件，默认 release-config/release.json
   --dry-run         只校验并打印将要执行的命令，不改动远端
   --skip-build      跳过构建，直接使用已有产物
   --local-only      只处理 mode=local 的平台（macOS），不触发 CI
@@ -128,7 +128,7 @@ function capture(cmd, args, opts = {}) {
 // ---------------------------------------------------------------- 配置
 
 function readJson(file) {
-  if (!existsSync(file)) fail(`找不到配置文件 ${path.relative(ROOT, file)}（可从 release.example.json 复制）`);
+  if (!existsSync(file)) fail(`找不到配置文件 ${path.relative(ROOT, file)}（可从 release-config/release.example.json 复制）`);
   try {
     return JSON.parse(readFileSync(file, 'utf8'));
   } catch (error) {

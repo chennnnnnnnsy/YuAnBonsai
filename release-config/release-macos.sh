@@ -3,16 +3,17 @@
 # 一键发布 macOS 安装包：构建 x64 + arm64 两个 DMG，校验产物，上传到 GitHub Release。
 #
 # 用法：
-#   scripts/release-macos.sh                 # 用最近一个 tag（如 v0.1.0）
-#   scripts/release-macos.sh v0.2.0          # 指定 tag
-#   scripts/release-macos.sh --skip-upload   # 只构建 + 校验，不上传
-#   scripts/release-macos.sh --targets x64   # 只构建 Intel 包（arm64 / both 可选）
+#   release-config/release-macos.sh                 # 用最近一个 tag（如 v0.1.0）
+#   release-config/release-macos.sh v0.2.0          # 指定 tag
+#   release-config/release-macos.sh --skip-upload   # 只构建 + 校验，不上传
+#   release-config/release-macos.sh --targets x64   # 只构建 Intel 包（arm64 / both 可选）
 #
 # 前提：pnpm、Rust（rustup）、gh 已登录（gh auth status 通过）、对应 tag 的 Release 已存在。
 #
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+ROOT="$(cd "$(dirname "$SELF")/../.." && pwd)"
 cd "$ROOT"
 
 log()  { printf '%s\n' "$*" >&2; }
@@ -30,14 +31,14 @@ while [[ $# -gt 0 ]]; do
       TARGETS="${2:-}"
       [[ "$TARGETS" =~ ^(both|x64|arm64)$ ]] || fail "--targets 只能是 both / x64 / arm64"
       shift 2 ;;
-    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) fail "未知参数：$1" ;;
     *) TAG="$1"; shift ;;
   esac
 done
 
 [[ -n "$TAG" ]] || TAG="$(git describe --tags --abbrev=0 2>/dev/null || true)"
-[[ -n "$TAG" ]] || fail "找不到 tag，请显式传入，例如：scripts/release-macos.sh v0.1.0"
+[[ -n "$TAG" ]] || fail "找不到 tag，请显式传入，例如：release-config/release-macos.sh v0.1.0"
 
 VERSION="$(python3 -c 'import json;print(json.load(open("package.json"))["version"])')"
 

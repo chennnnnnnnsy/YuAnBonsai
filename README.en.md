@@ -65,7 +65,7 @@ pnpm tauri build    # bundle for the current platform
 
 Bundles land in `src-tauri/target/release/bundle/`. `pnpm build` only builds the frontend (`tsc --noEmit && vite build`).
 
-Maintainers publish macOS builds with `scripts/release-macos.sh` (builds both Intel and Apple Silicon DMGs and uploads them to the release; see the [development guide](docs/en/dev-guide.md#releasing-the-macos-builds)).
+Maintainers publish with `release-config/release.mjs` (reads `release-config/release.json`, checks versions, builds the macOS artifacts, optionally triggers CI and verifies assets); see the [development guide](docs/en/dev-guide.md#release).
 
 ### First launch
 

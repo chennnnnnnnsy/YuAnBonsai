@@ -14,4 +14,4 @@ src-tauri/gen
 .idea
 
 # 本地发布配置（含个人路径时不要入库）
-release.local.json
+release-config/release.local.json

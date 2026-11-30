@@ -4,8 +4,8 @@
   "draft": false,
   "prerelease": false,
   "notes": {
-    "zh": "release-notes/zh-CN/v0.2.0.zh.md",
-    "en": "release-notes/en-US/v0.2.0.en.md"
+    "zh": "release-config/notes/zh-CN/v0.2.0.zh.md",
+    "en": "release-config/notes/en-US/v0.2.0.en.md"
   },
   "build": {
     "macos-x64": {

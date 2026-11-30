@@ -34,15 +34,15 @@ cargo fmt && cargo clippy --all-targets
 GitHub-hosted macOS runners are unavailable to this account (`macos-14` reports "configuration not supported" and `macos-13` stays queued), so macOS artifacts are released locally with a script:
 
 ```bash
-scripts/release-macos.sh                 # build x64 + arm64 and upload to the latest tag's release
-scripts/release-macos.sh v0.2.0          # explicit tag
-scripts/release-macos.sh --skip-upload   # build and verify only
-scripts/release-macos.sh --targets x64   # Intel only
+release-config/release-macos.sh          # build x64 + arm64 and upload to the latest tag's release
+release-config/release-macos.sh v0.2.0   # explicit tag
+release-config/release-macos.sh --skip-upload   # build and verify only
+release-config/release-macos.sh --targets x64   # Intel only
 ```
 
 The script installs any missing Rust target, builds both DMGs, mounts each one to verify architecture / bundle identifier / ad-hoc signature, then runs `gh release upload --clobber`. It requires `gh auth login` and an existing release for the tag (created by the CI Linux/Windows jobs, or manually with `gh release create`).
 
-Prefer [`scripts/release.mjs`](#release) for new releases: it reads a config file, checks the three version numbers and verifies that every declared asset exists. This shell script remains as a shortcut when only the macOS artifacts need rebuilding.
+Prefer [`release-config/release.mjs`](#release) for new releases: it reads a config file, checks the three version numbers and verifies that every declared asset exists. This shell script remains as a shortcut when only the macOS artifacts need rebuilding.
 
 ## Testing strategy
 
@@ -93,7 +93,7 @@ Prefer [`scripts/release.mjs`](#release) for new releases: it reads a config fil
 
 ## Release
 
-Releases are driven by `scripts/release.mjs`, which reads `release.json` (template: `release.example.json`; `release.local.json` is git-ignored).
+Everything release-related (script, template, notes) lives in `release-config/` (see its `README.md`). The main script is `release-config/release.mjs`, which reads `release-config/release.json` (template: `release-config/release.example.json`; `release-config/release.local.json` is git-ignored).
 
 Configuration:
 
@@ -102,23 +102,23 @@ Configuration:
 | `tag` | e.g. `v0.2.0`; must match the versions in `package.json`, `tauri.conf.json` and `Cargo.toml` |
 | `name` | Release title |
 | `draft` / `prerelease` | Draft / prerelease flags |
-| `notes.zh` / `notes.en` | Markdown paths; the script joins them as Chinese → `---` → English |
+| `notes.zh` / `notes.en` | Markdown paths, recommended under `release-config/notes/zh-CN/<tag>.zh.md` and `release-config/notes/en-US/<tag>.en.md`; the script joins them as Chinese → `---` → English |
 | `build.<platform>` | `mode: local` builds locally with `pnpm tauri build`; `mode: ci` is produced by GitHub Actions |
 | `assets.<platform>` | File names that must exist on the release (relative paths for local builds, bare names for CI outputs) |
 
 Commands:
 
 ```bash
-node scripts/release.mjs --dry-run          # validate config, versions, notes, artifacts only
-node scripts/release.mjs --skip-build       # reuse artifacts, only update the release and upload
-node scripts/release.mjs --local-only       # only platforms with mode=local (macOS)
-node scripts/release.mjs --ci               # also trigger release.yml and wait for all platforms
-pnpm release                                # same as node scripts/release.mjs
+node release-config/release.mjs --dry-run          # validate config, versions, notes, artifacts only
+node release-config/release.mjs --skip-build       # reuse artifacts, only update the release and upload
+node release-config/release.mjs --local-only       # only platforms with mode=local (macOS)
+node release-config/release.mjs --ci               # also trigger release.yml and wait for all platforms
+pnpm release                                # same as node release-config/release.mjs
 ```
 
 Flow: preflight (clean tree, `gh` auth, version match, non-empty notes) → local builds with artifact checks → optional CI run → create/update release → upload local artifacts → verify every declared asset exists remotely (non-zero exit on any missing asset).
 
-Note: macOS jobs are unavailable on GitHub-hosted runners in this repository (`macos-14` reports `configuration not supported`, `macos-13` never gets a runner), so macOS artifacts are produced locally with `--local-only` while Windows/Linux come from CI. `scripts/release-macos.sh` is the earlier macOS-only script and is kept for reference.
+Note: macOS jobs are unavailable on GitHub-hosted runners in this repository (`macos-14` reports `configuration not supported`, `macos-13` never gets a runner), so macOS artifacts are produced locally with `--local-only` while Windows/Linux come from CI. `release-config/release-macos.sh` is the earlier macOS-only script and is kept for reference.
 
 ## Commit and documentation conventions
 

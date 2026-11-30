@@ -65,7 +65,7 @@ pnpm tauri build    # 打包本平台安装包
 
 产物在 `src-tauri/target/release/bundle/`。仅构建前端用 `pnpm build`（`tsc --noEmit && vite build`）。
 
-维护者发布 macOS 包用 `scripts/release-macos.sh`（同时出 Intel / Apple Silicon 两个 DMG 并上传 Release，细节见 [开发指南](docs/dev-guide.md#发布-macos-安装包)）。
+维护者发布用 `release-config/release.mjs`（读 `release-config/release.json`，校验版本、构建 macOS 包、可选触发 CI 并核对资产），细节见 [开发指南](docs/dev-guide.md#发布)。
 
 ### 首次启动
 
