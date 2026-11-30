@@ -404,26 +404,33 @@ function ensureTag(config, opts) {
   if (!remote.stdout) {
     step(`推送 tag ${tag}`);
     run('git', ['push', 'origin', tag]);
-  } else {
-    info(`远端已有 tag ${tag}`);
+    return true;
   }
+  info(`远端已有 tag ${tag}`);
+  return false;
 }
 
 async function runCi(config, opts) {
-  ensureTag(config, opts);
+  const pushed = ensureTag(config, opts);
   if (DRY_RUN) {
     info(`dry-run：将触发 release.yml @ ${config.tag} 并等待完成`);
     return;
   }
-  step(`触发 GitHub Actions（release.yml @ ${config.tag}）`);
   const startedAt = new Date();
-  run('gh', ['workflow', 'run', 'release.yml', '--ref', config.tag]);
+  // 推 tag 会天然触发一次 push run，再 dispatch 会重复构建；只有 tag 早已存在时才手动触发。
+  if (pushed) {
+    info('tag 推送已触发 release.yml，等待该 run（不重复 dispatch）');
+  } else {
+    step(`触发 GitHub Actions（release.yml @ ${config.tag}）`);
+    run('gh', ['workflow', 'run', 'release.yml', '--ref', config.tag]);
+  }
 
   step('等待 CI 完成');
   const deadline = Date.now() + 45 * 60 * 1000;
   let runId = null;
   while (!runId) {
     if (Date.now() > deadline) fail('等待 CI 启动超时');
+    const headSha = capture('git', ['rev-parse', 'HEAD']).stdout.trim();
     const listed = capture('gh', [
       'run',
       'list',
@@ -431,11 +438,11 @@ async function runCi(config, opts) {
       '--limit',
       '20',
       '--json',
-      'databaseId,headBranch,createdAt,status',
+      'databaseId,headBranch,headSha,createdAt,status',
     ]);
     const runs = JSON.parse(listed.stdout || '[]');
     const candidate = runs
-      .filter((item) => item.headBranch === config.tag)
+      .filter((item) => item.headBranch === config.tag || item.headSha === headSha)
       .filter((item) => new Date(item.createdAt).getTime() >= startedAt.getTime() - 60_000)
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
     if (candidate) runId = candidate.databaseId;
