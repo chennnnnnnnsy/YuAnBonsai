@@ -360,15 +360,6 @@ export function WorkspaceView({ branch }: WorkspaceViewProps) {
                       onClick={() => setDiffFile(file)}
                     />
                   </Tooltip>
-                  <Tooltip title={t('workspace.discard')}>
-                    <Button
-                      type="text"
-                      size="small"
-                      danger
-                      icon={<RollbackOutlined />}
-                      onClick={() => confirmDiscardFile(file)}
-                    />
-                  </Tooltip>
                 </>
               }
             />
@@ -428,6 +419,15 @@ export function WorkspaceView({ branch }: WorkspaceViewProps) {
                       size="small"
                       icon={<ColumnWidthOutlined />}
                       onClick={() => setDiffFile(file)}
+                    />
+                  </Tooltip>
+                  <Tooltip title={t('workspace.discard')}>
+                    <Button
+                      type="text"
+                      size="small"
+                      danger
+                      icon={<RollbackOutlined />}
+                      onClick={() => confirmDiscardFile(file)}
                     />
                   </Tooltip>
                 </>
