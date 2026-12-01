@@ -192,7 +192,7 @@ export function TopNav() {
             type="text"
             icon={<ReloadOutlined />}
             loading={netBusy === 'fetch'}
-            disabled={!currentWorktreePath}
+            disabled={!currentWorktreePath || (netBusy !== null && netBusy !== 'fetch')}
             onClick={() => void runNetwork('fetch')}
           >
             {t('nav.fetch')}
@@ -203,7 +203,7 @@ export function TopNav() {
             type="text"
             icon={<CloudDownloadOutlined />}
             loading={netBusy === 'pull'}
-            disabled={!currentWorktreePath}
+            disabled={!currentWorktreePath || (netBusy !== null && netBusy !== 'pull')}
             onClick={() => void runNetwork('pull')}
           >
             {t('nav.pull')}
@@ -214,7 +214,7 @@ export function TopNav() {
             type="text"
             icon={<CloudUploadOutlined />}
             loading={netBusy === 'push'}
-            disabled={!currentWorktreePath}
+            disabled={!currentWorktreePath || (netBusy !== null && netBusy !== 'push')}
             onClick={() => void runNetwork('push')}
           >
             {t('nav.push')}

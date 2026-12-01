@@ -131,3 +131,7 @@ pnpm release                                # 等价于 node release-config/rele
   - 用户可见流程 → 对应 `docs/features/*.md`
   - 测试数、能力表 → 根 `README.md`
 - 文档最后核对时间写在每篇末尾或 README。
+
+## 命令执行线程
+
+所有 `#[tauri::command]` 都标注为 `(async)`，由 Tauri 放到阻塞线程池执行。Git CLI（fetch/pull/push、worktree、merge 等）是同步阻塞调用，如果留在主线程会让窗口在命令返回前无法重绘——表现就是「点了按钮过一会儿才出现 loading」。新增命令时保持 `#[tauri::command(async)]`。

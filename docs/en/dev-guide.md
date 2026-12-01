@@ -131,3 +131,7 @@ Note: macOS jobs are unavailable on GitHub-hosted runners in this repository (`m
   - user-visible flows → the corresponding `docs/features/*.md`
   - test counts, capability table → the root `README.md`
 - The last verification date goes at the end of each document or in the README.
+
+## Command execution threads
+
+Every `#[tauri::command]` is annotated with `(async)` so Tauri runs it on the blocking thread pool. Git CLI calls (fetch/pull/push, worktree, merge, …) block synchronously; leaving them on the main thread prevents the window from repainting until the command returns — which shows up as "the loading spinner only appears after a while". Keep `#[tauri::command(async)]` on new commands.
