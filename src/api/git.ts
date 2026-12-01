@@ -160,8 +160,18 @@ export const projectApi = {
 };
 
 export const branchApi = {
-  createBranch: (worktreePath: string, name: string, startPoint?: string): Promise<void> =>
-    invoke<void>('create_branch', { worktreePath, name, startPoint: startPoint ?? null }),
+  createBranch: (
+    worktreePath: string,
+    name: string,
+    startPoint?: string,
+    track?: boolean,
+  ): Promise<void> =>
+    invoke<void>('create_branch', {
+      worktreePath,
+      name,
+      startPoint: startPoint ?? null,
+      track: track ?? null,
+    }),
 
   deleteBranch: (worktreePath: string, name: string, force: boolean): Promise<void> =>
     invoke<void>('delete_branch', { worktreePath, name, force }),

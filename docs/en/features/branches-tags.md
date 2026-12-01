@@ -105,3 +105,12 @@ There is no separate tag detail view; selecting a tag shows the commit history i
 - Remote branches: the button is now **Create local branch**, which calls `create_branch(shortName, remoteRef)` — it only creates a same-named local branch with upstream tracking and does **not** check it out. When a local branch with that name already exists the button is disabled with the hint "A local branch with the same name already exists.".
 - Manage-branches modal: search box at the top; split into "Local branches" and "Remote branches". Remote rows have no checkbox — only a "Create local branch" button.
 - The start-point picker in the new-branch modal now lists remote branches too; creating from a remote branch makes `git branch` set up tracking automatically.
+
+## 0.1.3 UI update (sidebar cleanup and branch tracking)
+
+- The sidebar's "Branches" group no longer lists local branches; only remote branches remain. Local branches are reached through the "Worktrees" list and the main worktree's branch dropdown.
+- The "Worktrees" and "Branches" headers keep only the manage action (the same list icon); the "+" shortcuts are gone. Creating a worktree or branch happens from the footer of the respective manager modal.
+- The branch name in the right pane now matches other branch names (13px / 500), and `Merge / Rebase / Rename / Open folder` sit right after it. The main worktree's branch dropdown only lists local branches that are **not bound to any worktree** (with an empty hint when there are none).
+- New branches do **not** set upstream by default. When the start point is a remote branch, a "Track this remote branch (set upstream)" checkbox appears below the picker, unchecked by default. The backend decides between `--track` / `--no-track` via `create_branch(..., track: Option<bool>)`.
+- Manage-branches modal: the hint text moved below the search box, remote rows no longer show a "Local" tag, and "New branch" is now a primary button.
+- In the create-worktree modal, "Existing branch" skips remotes whose same-named local branch exists or is bound to another worktree; choosing a remote first creates the same-named local branch (tracking) and then the worktree.

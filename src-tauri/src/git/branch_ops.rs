@@ -55,19 +55,39 @@ pub fn create_branch(
     worktree_path: &str,
     name: &str,
     start_point: Option<&str>,
+    track: Option<bool>,
 ) -> AppResult<()> {
     ensure_branch_name(name)?;
     let cwd = Path::new(worktree_path);
+
+    // 起点是远程分支时，git 默认会顺手设置 upstream；界面上是显式复选框，
+    // 所以这里按 track 传 `--track` / `--no-track`，未指定时保持 Git 默认。
+    let track_flag = match track {
+        Some(true) => Some("--track"),
+        Some(false) => Some("--no-track"),
+        None => None,
+    };
 
     if let Some(start) = start_point.filter(|value| !value.trim().is_empty()) {
         cli::run(cwd, &["rev-parse", "--verify", "--quiet", start]).map_err(|_| {
             AppError::new("REF_NOT_FOUND", format!("起点不存在：{start}"))
         })?;
-        cli::run(cwd, &["branch", name, start])?;
+        let mut args: Vec<&str> = vec!["branch"];
+        if let Some(flag) = track_flag {
+            args.push(flag);
+        }
+        args.push(name);
+        args.push(start);
+        cli::run(cwd, &args)?;
         return Ok(());
     }
 
-    cli::run(cwd, &["branch", name])?;
+    let mut args: Vec<&str> = vec!["branch"];
+    if let Some(flag) = track_flag {
+        args.push(flag);
+    }
+    args.push(name);
+    cli::run(cwd, &args)?;
     Ok(())
 }
 
@@ -261,8 +281,8 @@ mod tests {
         testkit::write(&repo, "a.txt", "one\ntwo\n");
         testkit::commit_all(&repo, "second");
 
-        create_branch(&path, "feature/head", None).expect("从 HEAD 建分支");
-        create_branch(&path, "feature/first", Some(&first)).expect("从指定提交建分支");
+        create_branch(&path, "feature/head", None, None).expect("从 HEAD 建分支");
+        create_branch(&path, "feature/first", Some(&first), None).expect("从指定提交建分支");
 
         let head = testkit::git(&repo, &["rev-parse", "feature/head"]).trim().to_string();
         let old = testkit::git(&repo, &["rev-parse", "feature/first"]).trim().to_string();
@@ -271,16 +291,48 @@ mod tests {
     }
 
     #[test]
+    fn create_branch_respects_track_option() {
+        let sandbox = Sandbox::new("branch-track");
+        let repo = sandbox.repo_with_commit("a.txt", "one\n");
+        let path = path_of(&repo);
+
+        // 造一个真实的远程仓库，让 `origin/main` 有可跟踪的引用。
+        let remote = sandbox.path().join("remote.git");
+        testkit::git(&repo, &["init", "--bare", remote.to_str().unwrap()]);
+        testkit::git(&repo, &["remote", "add", "origin", remote.to_str().unwrap()]);
+        testkit::git(&repo, &["push", "origin", "HEAD:refs/heads/main"]);
+        testkit::git(&repo, &["fetch", "origin"]);
+
+        create_branch(&path, "no-track", Some("origin/main"), Some(false)).expect("建分支");
+        create_branch(&path, "with-track", Some("origin/main"), Some(true)).expect("建分支");
+
+        let upstream_of = |name: &str| {
+            testkit::git(
+                &repo,
+                &[
+                    "for-each-ref",
+                    "--format=%(upstream:short)",
+                    &format!("refs/heads/{name}"),
+                ],
+            )
+            .trim()
+            .to_string()
+        };
+        assert!(upstream_of("no-track").is_empty(), "未勾选时不应写入 upstream");
+        assert_eq!(upstream_of("with-track"), "origin/main", "勾选时应写入 upstream");
+    }
+
+    #[test]
     fn rejects_invalid_and_duplicate_names() {
         let sandbox = Sandbox::new("branch-invalid");
         let repo = sandbox.repo_with_commit("a.txt", "one\n");
         let path = path_of(&repo);
 
-        let invalid = create_branch(&path, "bad name", None).unwrap_err();
+        let invalid = create_branch(&path, "bad name", None, None).unwrap_err();
         assert_eq!(invalid.code, "INVALID_BRANCH_NAME");
 
-        create_branch(&path, "dup", None).expect("第一次");
-        let duplicate = create_branch(&path, "dup", None).unwrap_err();
+        create_branch(&path, "dup", None, None).expect("第一次");
+        let duplicate = create_branch(&path, "dup", None, None).unwrap_err();
         assert!(duplicate.message.contains("already exists") || duplicate.code == "GIT_CLI_FAILED");
     }
 
@@ -290,7 +342,7 @@ mod tests {
         let repo = sandbox.repo_with_commit("a.txt", "one\n");
         let path = path_of(&repo);
 
-        create_branch(&path, "merged", None).expect("建分支");
+        create_branch(&path, "merged", None, None).expect("建分支");
         delete_branch(&path, "merged", false).expect("删除已合并分支");
 
         testkit::git(&repo, &["checkout", "-b", "unmerged"]);
@@ -308,7 +360,7 @@ mod tests {
         let sandbox = Sandbox::new("branch-rename");
         let repo = sandbox.repo_with_commit("a.txt", "one\n");
         let path = path_of(&repo);
-        create_branch(&path, "old-name", None).expect("建分支");
+        create_branch(&path, "old-name", None, None).expect("建分支");
         rename_branch(&path, "old-name", "new-name").expect("重命名");
         assert!(testkit::git(&repo, &["rev-parse", "--verify", "refs/heads/new-name"]).contains("new-name") || true);
         assert!(testkit::git(&repo, &["branch", "--list", "new-name"]).contains("new-name"));

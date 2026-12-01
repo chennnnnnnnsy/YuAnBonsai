@@ -182,7 +182,7 @@ export function CreateWorktreeModal({ open, onClose }: { open: boolean; onClose(
     let branchName = unwrapBranch(values.branch);
     if (values.mode === 'existing' && values.branch?.startsWith(REMOTE_PREFIX)) {
       const localName = localNameForRemote(branchName);
-      const branchFailure = await useRepoStore.getState().createBranch(localName, branchName);
+      const branchFailure = await useRepoStore.getState().createBranch(localName, branchName, true);
       if (branchFailure) {
         setSubmitting(false);
         setError(branchFailure);

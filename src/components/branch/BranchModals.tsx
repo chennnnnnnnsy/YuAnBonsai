@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, App, Button, Input, Modal, Select, Space, Typography } from 'antd';
+import { Alert, App, Button, Checkbox, Input, Modal, Select, Space, Typography } from 'antd';
 import { useRepoStore } from '@/stores/useRepoStore';
 import { useT } from '@/i18n';
 import { formatErrorDetail } from '@/api/errors';
@@ -20,6 +20,7 @@ export function NewBranchModal({ open, startPoint, onClose }: NewBranchModalProp
   const createBranch = useRepoStore((state) => state.createBranch);
   const [name, setName] = useState('');
   const [from, setFrom] = useState<string | undefined>(startPoint);
+  const [track, setTrack] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AppErrorPayload | null>(null);
 
@@ -27,6 +28,7 @@ export function NewBranchModal({ open, startPoint, onClose }: NewBranchModalProp
     if (!open) return;
     setName('');
     setFrom(startPoint);
+    setTrack(false);
     setError(null);
   }, [open, startPoint]);
 
@@ -37,7 +39,7 @@ export function NewBranchModal({ open, startPoint, onClose }: NewBranchModalProp
     if (!trimmed) return;
     setBusy(true);
     setError(null);
-    const failure = await createBranch(trimmed, from);
+    const failure = await createBranch(trimmed, from, track);
     setBusy(false);
     if (failure) {
       setError(failure);
@@ -46,6 +48,8 @@ export function NewBranchModal({ open, startPoint, onClose }: NewBranchModalProp
     message.success(t('branch.created', { name: trimmed }));
     onClose();
   };
+
+  const isRemoteStart = branches.remote.some((branch) => branch.name === from);
 
   const options = [
     {
@@ -101,11 +105,23 @@ export function NewBranchModal({ open, startPoint, onClose }: NewBranchModalProp
           <Select
             style={{ width: '100%', marginTop: 6 }}
             value={from}
-            onChange={setFrom}
             options={options}
             showSearch
             placeholder={t('sidebar.head')}
+            onChange={(value) => {
+              setFrom(value);
+              setTrack(false);
+            }}
           />
+          {isRemoteStart && (
+            <Checkbox
+              style={{ marginTop: 8 }}
+              checked={track}
+              onChange={(event) => setTrack(event.target.checked)}
+            >
+              {t('branch.trackUpstream')}
+            </Checkbox>
+          )}
         </div>
         {error && (
           <Alert

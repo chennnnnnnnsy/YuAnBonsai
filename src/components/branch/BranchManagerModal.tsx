@@ -226,7 +226,7 @@ export function BranchManagerModal({ open, onClose }: BranchManagerModalProps) {
         width={820}
         footer={
           <Space>
-            <Button icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
               {t('branch.newTitleShort')}
             </Button>
             <Button danger disabled={selected.length === 0} loading={busy} onClick={deleteSelected}>
@@ -235,7 +235,7 @@ export function BranchManagerModal({ open, onClose }: BranchManagerModalProps) {
           </Space>
         }
       >
-        <div className="branch-manager__toolbar">
+        <div className="branch-manager__toolbar branch-manager__toolbar--stacked">
           <Input
             allowClear
             size="small"
@@ -244,7 +244,9 @@ export function BranchManagerModal({ open, onClose }: BranchManagerModalProps) {
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
           />
-          <Typography.Text type="secondary">{t('branch.manageHint')}</Typography.Text>
+          <Typography.Text type="secondary" className="branch-manager__hint">
+            {t('branch.manageHint')}
+          </Typography.Text>
         </div>
 
         <div className="manager-section">
@@ -337,7 +339,6 @@ export function BranchManagerModal({ open, onClose }: BranchManagerModalProps) {
                     <CloudOutlined className="branch-manager__remote-icon" />
                     <div className="branch-manager__name">
                       <span>{branch.name}</span>
-                      {exists && <Tag bordered={false}>{t('branch.localTag')}</Tag>}
                     </div>
                     <Tooltip title={exists ? t('branch.localExists') : undefined}>
                       <span>

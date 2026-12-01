@@ -141,12 +141,15 @@ export function ActionBar() {
     ];
   }, [branches, localBranchName]);
 
+  /** 只列「还没被任何工作区绑定」的本地分支：绑定中的分支请从工作区列表进入。 */
   const filteredBranches = useMemo(() => {
     const keyword = branchFilter.trim().toLowerCase();
+    const used = new Set(worktrees.map((item) => item.branch).filter(Boolean) as string[]);
     return branches.local.filter(
-      (branch) => !keyword || branch.name.toLowerCase().includes(keyword),
+      (branch) =>
+        !used.has(branch.name) && (!keyword || branch.name.toLowerCase().includes(keyword)),
     );
-  }, [branches.local, branchFilter]);
+  }, [branches.local, branchFilter, worktrees]);
 
   const pickBranch = async (name: string) => {
     setBranchMenuOpen(false);
@@ -289,7 +292,7 @@ export function ActionBar() {
   const createLocalFromRemote = async () => {
     if (!remoteRef || !localForRemote || localExists) return;
     setBusy(true);
-    const error = await createBranch(localForRemote, remoteRef);
+    const error = await createBranch(localForRemote, remoteRef, true);
     setBusy(false);
     if (error) {
       message.error(error.message);
@@ -331,6 +334,9 @@ export function ActionBar() {
         onChange={(event) => setBranchFilter(event.target.value)}
       />
       <div className="branch-menu__list">
+        {filteredBranches.length === 0 && (
+          <div className="branch-menu__empty">{t('worktree.noFreeBranches')}</div>
+        )}
         {filteredBranches.map((branch) => (
           <button
             key={branch.name}

@@ -280,8 +280,13 @@ fn clone_project(app: AppHandle, url: String, target: String) -> AppResult<Proje
 
 /// Phase 6：新建分支
 #[tauri::command]
-fn create_branch(worktree_path: String, name: String, start_point: Option<String>) -> AppResult<()> {
-    git::branch_ops::create_branch(&worktree_path, &name, start_point.as_deref())
+fn create_branch(
+    worktree_path: String,
+    name: String,
+    start_point: Option<String>,
+    track: Option<bool>,
+) -> AppResult<()> {
+    git::branch_ops::create_branch(&worktree_path, &name, start_point.as_deref(), track)
 }
 
 /// Phase 6：删除分支

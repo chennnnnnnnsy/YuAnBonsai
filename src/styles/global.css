@@ -2790,3 +2790,45 @@ body.detail-resizing {
   width: 20px;
   color: var(--serene-text-tertiary);
 }
+
+/* 分支行：名字跟按钮贴在一起，字号与其它分支名一致 */
+.action-bar__identity {
+  flex: 0 0 auto;
+}
+
+.action-bar__buttons--inline {
+  margin-left: 0;
+}
+
+.action-bar__branch {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.action-bar__branch--button {
+  padding: 2px 4px;
+  margin-left: -2px;
+}
+
+.branch-menu .ant-input {
+  font-size: 13px;
+}
+
+.branch-menu__item {
+  font-size: 13px;
+}
+
+.sidebar {
+  padding: 0;
+}
+
+.branch-manager__toolbar--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.branch-manager__hint {
+  font-size: 11.5px;
+  line-height: 1.5;
+}

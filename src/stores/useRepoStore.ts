@@ -42,7 +42,7 @@ interface RepoState {
   removeWorktree(path: string, force: boolean): Promise<AppErrorPayload | null>;
   checkoutBranch(branch: string): Promise<AppErrorPayload | null>;
   checkoutRemote(remoteRef: string, localName: string): Promise<AppErrorPayload | null>;
-  createBranch(name: string, startPoint?: string): Promise<AppErrorPayload | null>;
+  createBranch(name: string, startPoint?: string, track?: boolean): Promise<AppErrorPayload | null>;
   deleteBranch(name: string, force: boolean): Promise<AppErrorPayload | null>;
   /** 删除绑定了其他工作区的分支：工作区一起删。 */
   deleteBranchWithWorktree(branch: string, force: boolean): Promise<AppErrorPayload | null>;
@@ -257,11 +257,11 @@ export const useRepoStore = create<RepoState>((set, get) => ({
     }
   },
 
-  createBranch: async (name, startPoint) => {
+  createBranch: async (name, startPoint, track) => {
     const { currentWorktreePath } = get();
     if (!currentWorktreePath) return { code: 'INVALID_ARGUMENT', message: 'No repository open' };
     try {
-      await branchApi.createBranch(currentWorktreePath, name, startPoint);
+      await branchApi.createBranch(currentWorktreePath, name, startPoint, track);
       await get().refreshBranches();
       return null;
     } catch (error) {
