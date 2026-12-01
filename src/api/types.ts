@@ -28,6 +28,18 @@ export interface AppSettings {
   splitRatio: number;
   /** 提交详情浮层高度占比，0.2 ~ 0.85 */
   commitDetailRatio: number;
+  /** 拉取策略：merge（默认）/ rebase / ff-only */
+  pullStrategy: PullStrategy;
+}
+
+/** 拉取策略：与编辑器一致，默认 merge。 */
+export type PullStrategy = 'merge' | 'rebase' | 'ff-only';
+
+/** pull / pull_remote_branch 的结果。 */
+export interface PullOutcome {
+  status: 'up-to-date' | 'fast-forwarded' | 'merged' | 'rebased' | 'conflict';
+  ahead: number;
+  behind: number;
 }
 
 /** open_repo 的返回值。 */

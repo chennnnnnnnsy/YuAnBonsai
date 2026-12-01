@@ -26,10 +26,10 @@ With several branches in flight, a traditional client makes you stash, switch, a
 
 1. **Read/write split** — reads (graph, status, diff) use `git2`; writes (staging, commit, worktree, merge/rebase, network) shell out to the system Git CLI, so behavior matches the command line.
 2. **Structured first** — diffs come back as hunks/lines, errors as codes; the frontend owns presentation and translation.
-3. **Conservative writes** — pull is `--ff-only` (no half-merged worktrees); detached-HEAD push must create a branch first.
+3. **Explicit writes** — pull defaults to `merge` and can be switched to `rebase` or `ff-only` in Settings; detached-HEAD push must create a branch first.
 4. **No hidden magic** — non-main worktrees cannot switch branches, configuration lives in the app config dir, and destructive actions always confirm.
 
-Current version **0.1.0** (Phases 1–7 complete). See [docs/en/history.md](docs/en/history.md) for the roadmap of what landed when.
+Current source version **0.1.2** (unreleased; latest release v0.1.1). See [docs/en/history.md](docs/en/history.md) for the roadmap of what landed when.
 
 ## Install
 
@@ -103,7 +103,7 @@ Deleting them resets the app to defaults.
 | Switch branch | Main worktree: click the branch name, filter, select; other worktrees are read-only |
 | Create / delete / rename branch | Top bar → Manage branches (bulk delete asks again for unmerged branches) |
 | Merge another branch | Select target branch → Branch actions → Merge → pick source (local or remote) |
-| Sync | Fetch / Pull / Push in the top bar; detached-HEAD push requires creating a branch first |
+| Sync | Fetch / Pull / Push in the top bar; the pull strategy (merge / rebase / ff-only) is a setting; detached-HEAD push requires creating a branch first |
 | Stage changes | Unstaged group → row button, or Stage All on the group header |
 | Stash | Stash in the commit bar; manage from the sidebar's Stashes group |
 | Open in an editor | "Open directory" in the branch row (terminal / VSCode / Cursor / Zed, detected per platform) |
@@ -113,6 +113,7 @@ Deleting them resets the app to defaults.
 
 - **Language** — Chinese / English, Antd locale follows.
 - **Open directory** — add, edit, remove tools (name / kind: terminal, app, command / target / args), with restore-defaults; only detected tools appear in the menu.
+- **Pull strategy** — merge (default) / rebase / ff-only; merge and rebase follow standard Git behaviour and stop in a conflict state when needed.
 - **Split ratios** — the files/stash split and commit-detail height are remembered after dragging.
 
 ## FAQ
@@ -126,8 +127,8 @@ A previous `pnpm tauri dev` left Vite running. Find it with `lsof -nP -iTCP:1420
 **Why can't a non-main worktree switch branches?**
 A worktree is bound to one branch; switching should create a new worktree, otherwise the UI branch and the directory contents would disagree.
 
-**Why is pull fast-forward only?**
-There is no conflict resolver in the UI; failing explicitly beats leaving a half-merged worktree.
+**Pull says the branches have diverged — what now?**
+The default strategy is merge: it creates a merge commit, just like `git pull`. Switch to rebase or fast-forward-only in Settings if you prefer. With fast-forward-only, any local unpushed commit makes the pull fail — that is what fast-forward means.
 
 **Why is Continue disabled?**
 Every conflicted file must be saved and marked resolved first.

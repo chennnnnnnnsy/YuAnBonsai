@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { App, Button, Input, Modal, Radio, Select, Space, Tooltip, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 
-import { openWithApi } from '@/api/git';
-import type { OpenWithEntry } from '@/api/types';
+import { openWithApi, settingsApi } from '@/api/git';
+import type { OpenWithEntry, PullStrategy } from '@/api/types';
 import { useI18nStore, useT } from '@/i18n';
 import type { Locale } from '@/i18n';
 
@@ -24,12 +24,19 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose(): voi
   const setLocale = useI18nStore((state) => state.setLocale);
 
   const [entries, setEntries] = useState<OpenWithEntry[]>([]);
+  const [pullStrategy, setPullStrategy] = useState<PullStrategy>('merge');
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
+    settingsApi
+      .getSettings()
+      .then((settings) => {
+        if (!cancelled) setPullStrategy(settings.pullStrategy);
+      })
+      .catch(() => undefined);
     openWithApi
       .list()
       .then((items) => {
@@ -116,6 +123,36 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose(): voi
               ]}
             />
           </div>
+        </div>
+
+        <div>
+          <Typography.Text type="secondary">{t('settings.pull')}</Typography.Text>
+          <Typography.Paragraph type="secondary" style={{ margin: '4px 0 8px', fontSize: 12 }}>
+            {t('settings.pullHint')}
+          </Typography.Paragraph>
+          <Radio.Group
+            value={pullStrategy}
+            optionType="button"
+            buttonStyle="solid"
+            onChange={(event) => {
+              const next = event.target.value as PullStrategy;
+              setPullStrategy(next);
+              void (async () => {
+                try {
+                  await settingsApi.savePullStrategy(next);
+                  window.dispatchEvent(new Event('bonsai:settings-changed'));
+                  message.success(t('openWith.saved'));
+                } catch {
+                  message.error(t('openWith.saveFailed'));
+                }
+              })();
+            }}
+            options={[
+              { value: 'merge', label: t('settings.pull.merge') },
+              { value: 'rebase', label: t('settings.pull.rebase') },
+              { value: 'ff-only', label: t('settings.pull.ffOnly') },
+            ]}
+          />
         </div>
 
         <div>

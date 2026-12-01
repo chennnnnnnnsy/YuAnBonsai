@@ -110,12 +110,28 @@ When reading stash contents, remember that **untracked files are in the third pa
 | Command | Implementation | Main error codes |
 | --- | --- | --- |
 | `fetch` | `git fetch --all --prune` | `REMOTE_NOT_FOUND`, `NETWORK_UNREACHABLE`, `AUTH_REQUIRED` |
-| `pull` | `git pull --ff-only` | `PULL_NOT_FAST_FORWARD` (fails immediately on divergence; the UI does not offer merge-conflict resolution) |
+| `pull` | `git fetch --all --prune`, then `git merge --no-edit @{u}` / `git rebase @{u}` / `git merge --ff-only @{u}` depending on the strategy | `NO_UPSTREAM`, `DIRTY_WORKTREE`, `PULL_NOT_FAST_FORWARD` (ff-only only) |
 | `push` | `git push` | `PUSH_NO_UPSTREAM`, `AUTH_REQUIRED` |
-| `pull_remote_branch` | `git pull --ff-only <remote> <branch>` | For detached-HEAD worktrees only |
+| `pull_remote_branch` | `git fetch --prune <remote> <branch>`, then merge / rebase / ff-only against `FETCH_HEAD` | Detached HEAD or an explicitly chosen remote branch |
 | `push_new_branch` | Validate the name → `git switch -c <branch>` → `git push -u <remote> <branch>` | `BRANCH_ALREADY_EXISTS` |
 
 Error mapping lives in `actions.rs::map_network_error`: it matches on stderr keywords and puts the raw output in `detail`.
+
+### Pull strategies
+
+Both `pull` and `pull_remote_branch` accept a `strategy`: `merge` (default) / `rebase` / `ff-only`, taken from the `pullStrategy` setting. The implementation fetches first and then merges/rebases, so ahead/behind counts are accurate and a repo's `pull.rebase` config cannot silently change the behaviour.
+
+The result is `PullOutcome { status, ahead, behind }`:
+
+| status | Meaning |
+| --- | --- |
+| `up-to-date` | Nothing new on the remote |
+| `fast-forwarded` | No divergence, moved forward directly |
+| `merged` | Divergence resolved with a merge commit (`--no-edit`, Git's default message) |
+| `rebased` | Local commits replayed on top of the remote |
+| `conflict` | Conflicts produced; **not an error** — the merge/rebase state is kept and the UI switches to Files so the conflict banner takes over |
+
+`NO_UPSTREAM` means the branch has no upstream; `DIRTY_WORKTREE` means uncommitted changes blocked the merge.
 Fetch/Pull/Push in the frontend TopNav each have their own loading state (`netBusy`); on success they refresh branches, worktrees, and operation state.
 
 ### Detached-HEAD worktrees

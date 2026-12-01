@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Alert, App, Button, Input, Modal, Select, Space, Typography } from 'antd';
-import { workspaceApi } from '@/api/git';
+import { settingsApi, workspaceApi } from '@/api/git';
 import { useRepoStore } from '@/stores/useRepoStore';
 import { useNavStore } from '@/stores/useNavStore';
 import { useT } from '@/i18n';
 import { formatErrorDetail } from '@/api/errors';
 import { remoteBranchShortName, remoteNameOf, remoteNames } from '@/lib/gitRefs';
 import { randomSuffix } from '@/lib/worktree';
-import type { AppErrorPayload } from '@/api/types';
+import type { AppErrorPayload, PullStrategy } from '@/api/types';
 
 interface DetachedSyncModalProps {
   mode: 'pull' | 'push' | null;
@@ -32,10 +32,15 @@ export function DetachedSyncModal({ mode, onClose }: DetachedSyncModalProps) {
   const [remoteBranch, setRemoteBranch] = useState<string | undefined>();
   const [newBranch, setNewBranch] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pullStrategy, setPullStrategy] = useState<PullStrategy>('merge');
   const [error, setError] = useState<AppErrorPayload | null>(null);
 
   useEffect(() => {
     if (!mode) return;
+    void settingsApi
+      .getSettings()
+      .then((settings) => setPullStrategy(settings.pullStrategy))
+      .catch(() => undefined);
     setRemote(remotes[0] ?? 'origin');
     setError(null);
     const candidates = branches.remote.filter((branch) => remoteNameOf(branch.name) === (remotes[0] ?? 'origin'));
@@ -56,9 +61,14 @@ export function DetachedSyncModal({ mode, onClose }: DetachedSyncModalProps) {
     try {
       if (mode === 'pull') {
         if (!remoteBranch) return;
-        await workspaceApi.pullRemoteBranch(currentWorktreePath, remote, remoteBranch);
+        const outcome = await workspaceApi.pullRemoteBranch(
+          currentWorktreePath,
+          remote,
+          remoteBranch,
+          pullStrategy,
+        );
         await refreshHead();
-        message.success(t('nav.pull'));
+        message.success(t(`pull.${outcome.status === 'conflict' ? 'conflict' : 'fastForwarded'}`));
       } else {
         if (!newBranch.trim()) return;
         await workspaceApi.pushNewBranch(currentWorktreePath, newBranch.trim(), remote);

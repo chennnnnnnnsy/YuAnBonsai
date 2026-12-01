@@ -110,12 +110,28 @@ rebase 的 ours/theirs 与直觉相反，所以标签必须由后端给，前端
 | 命令 | 实现 | 主要错误码 |
 | --- | --- | --- |
 | `fetch` | `git fetch --all --prune` | `REMOTE_NOT_FOUND`、`NETWORK_UNREACHABLE`、`AUTH_REQUIRED` |
-| `pull` | `git pull --ff-only` | `PULL_NOT_FAST_FORWARD`（有分叉直接失败，界面不提供合并冲突解决） |
+| `pull` | 先 `git fetch --all --prune`，再按策略 `git merge --no-edit @{u}` / `git rebase @{u}` / `git merge --ff-only @{u}` | `NO_UPSTREAM`、`DIRTY_WORKTREE`、`PULL_NOT_FAST_FORWARD`（仅 `ff-only` 策略） |
 | `push` | `git push` | `PUSH_NO_UPSTREAM`、`AUTH_REQUIRED` |
-| `pull_remote_branch` | `git pull --ff-only <remote> <branch>` | 游离头工作区专用 |
+| `pull_remote_branch` | `git fetch --prune <remote> <branch>` 后对 `FETCH_HEAD` 执行 merge / rebase / ff-only | 游离头或显式指定远程分支时使用 |
 | `push_new_branch` | 校验名 → `git switch -c <branch>` → `git push -u <remote> <branch>` | `BRANCH_ALREADY_EXISTS` |
 
 错误映射在 `actions.rs::map_network_error`：按 stderr 关键字匹配，原始输出放 `detail`。
+
+### 拉取策略
+
+`pull` / `pull_remote_branch` 都接受 `strategy`：`merge`（默认）/ `rebase` / `ff-only`，来自设置里的 `pullStrategy`。实现上先 `fetch` 再 merge/rebase，好处是「领先 / 落后」数量准确，也不会被仓库的 `pull.rebase` 配置悄悄改变行为。
+
+返回 `PullOutcome { status, ahead, behind }`：
+
+| status | 含义 |
+| --- | --- |
+| `up-to-date` | 远端没有新提交 |
+| `fast-forwarded` | 本地没有分叉，直接快进 |
+| `merged` | 分叉后生成合并提交（`--no-edit`，使用 Git 默认合并信息） |
+| `rebased` | 本地提交被重放到远端之上 |
+| `conflict` | 产生冲突；**不算错误**，保留合并 / 变基现场，前端自动切到「文件状态」让冲突横幅接管 |
+
+`NO_UPSTREAM` 表示当前分支没有上游，需要先设置跟踪分支；`DIRTY_WORKTREE` 表示未提交改动挡住了合并。
 前端 TopNav 的 Fetch/Pull/Push 各自有 loading 状态（`netBusy`），成功后刷新分支、工作区与操作状态。
 
 ### 游离头工作区

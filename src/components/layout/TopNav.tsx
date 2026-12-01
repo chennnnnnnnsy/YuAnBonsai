@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { App, Button, Dropdown, Tag, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
+import type { PullStrategy } from '@/api/types';
 import {
   CloudDownloadOutlined,
   CloudUploadOutlined,
@@ -17,8 +18,10 @@ import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useRepoStore } from '@/stores/useRepoStore';
 import { useNavStore } from '@/stores/useNavStore';
+import { useViewStore } from '@/stores/useViewStore';
+import { useOperationStore } from '@/stores/useOperationStore';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
-import { workspaceApi } from '@/api/git';
+import { settingsApi, workspaceApi } from '@/api/git';
 import { errorText, normalizeError } from '@/api/errors';
 import { useT } from '@/i18n';
 import { basename } from '@/lib/path';
@@ -49,6 +52,7 @@ export function TopNav() {
   const [removeTarget, setRemoveTarget] = useState<ProjectEntry | null>(null);
   const [detachedMode, setDetachedMode] = useState<'pull' | 'push' | null>(null);
   const [netBusy, setNetBusy] = useState<'fetch' | 'pull' | 'push' | null>(null);
+  const [pullStrategy, setPullStrategy] = useState<PullStrategy>('merge');
 
 
   const currentProject = useMemo(
@@ -149,6 +153,25 @@ export function TopNav() {
     }
   };
 
+  // 设置里切换拉取方式后即时生效（不需要重启）。
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      void settingsApi
+        .getSettings()
+        .then((settings) => {
+          if (!cancelled) setPullStrategy(settings.pullStrategy);
+        })
+        .catch(() => undefined);
+    };
+    load();
+    window.addEventListener('bonsai:settings-changed', load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('bonsai:settings-changed', load);
+    };
+  }, []);
+
   const runNetwork = async (kind: 'fetch' | 'pull' | 'push') => {
     if (!currentWorktreePath) return;
     if (isDetached && kind !== 'fetch') {
@@ -157,12 +180,28 @@ export function TopNav() {
     }
     setNetBusy(kind);
     try {
-      await workspaceApi[kind](currentWorktreePath);
+      let conflict = false;
+      if (kind === 'pull') {
+        const outcome = await workspaceApi.pull(currentWorktreePath, pullStrategy);
+        conflict = outcome.status === 'conflict';
+        if (conflict) message.warning(t('pull.conflict'));
+        else message.success(t(`pull.${outcome.status}`, { ahead: outcome.ahead, behind: outcome.behind }));
+      } else {
+        await workspaceApi[kind](currentWorktreePath);
+        message.success(t(`nav.${kind}`));
+      }
       await refreshHead();
       await refreshBranches();
       await refreshWorktrees();
       await useWorkspaceStore.getState().refresh();
-      message.success(t(`nav.${kind}`));
+      if (kind === 'pull') {
+        await useOperationStore.getState().load();
+        if (conflict) {
+          const branch = useRepoStore.getState().currentBranch;
+          if (branch) useNavStore.getState().select({ type: 'LOCAL_BRANCH', name: branch });
+          useViewStore.getState().setMainView('FILE_LIST');
+        }
+      }
     } catch (error) {
       message.error(errorText(normalizeError(error), t));
     } finally {

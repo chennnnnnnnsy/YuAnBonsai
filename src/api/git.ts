@@ -1,5 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
+  PullOutcome,
+  PullStrategy,
   AppSettings,
   OpenWithEntry,
   OpenWithOption,
@@ -119,7 +121,8 @@ export const workspaceApi = {
 
   fetch: (worktreePath: string): Promise<void> => invoke<void>('fetch', { worktreePath }),
 
-  pull: (worktreePath: string): Promise<void> => invoke<void>('pull', { worktreePath }),
+  pull: (worktreePath: string, strategy: PullStrategy): Promise<PullOutcome> =>
+    invoke<PullOutcome>('pull', { worktreePath, strategy }),
 
   push: (worktreePath: string): Promise<void> => invoke<void>('push', { worktreePath }),
 
@@ -133,8 +136,13 @@ export const workspaceApi = {
   discardAll: (worktreePath: string, includeUntracked: boolean): Promise<void> =>
     invoke<void>('discard_all', { worktreePath, includeUntracked }),
 
-  pullRemoteBranch: (worktreePath: string, remote: string, branch: string): Promise<void> =>
-    invoke<void>('pull_remote_branch', { worktreePath, remote, branch }),
+  pullRemoteBranch: (
+    worktreePath: string,
+    remote: string,
+    branch: string,
+    strategy: PullStrategy,
+  ): Promise<PullOutcome> =>
+    invoke<PullOutcome>('pull_remote_branch', { worktreePath, remote, branch, strategy }),
 
   pushNewBranch: (worktreePath: string, branch: string, remote: string): Promise<void> =>
     invoke<void>('push_new_branch', { worktreePath, branch, remote }),
@@ -256,6 +264,8 @@ export const settingsApi = {
     invoke<AppSettings>('save_split_ratio', { ratio }),
   saveCommitDetailRatio: (ratio: number): Promise<AppSettings> =>
     invoke<AppSettings>('save_commit_detail_ratio', { ratio }),
+  savePullStrategy: (strategy: PullStrategy): Promise<AppSettings> =>
+    invoke<AppSettings>('save_pull_strategy', { strategy }),
 };
 
 /** 工作区文件监听：外部编辑器改文件、终端里 commit/checkout 时刷新界面。 */

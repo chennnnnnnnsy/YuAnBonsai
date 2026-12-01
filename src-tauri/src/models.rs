@@ -228,3 +228,13 @@ pub struct ProjectEntry {
     /// 最近打开时间（Unix 秒），用于排序
     pub last_opened_at: i64,
 }
+
+/// `pull` / `pull_remote_branch` 的结果。
+/// status: up-to-date | fast-forwarded | merged | rebased | conflict
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PullOutcome {
+    pub status: String,
+    pub ahead: i64,
+    pub behind: i64,
+}

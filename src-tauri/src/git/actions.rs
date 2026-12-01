@@ -2,6 +2,7 @@ use std::path::Path;
 
 use crate::error::{AppError, AppResult};
 use crate::git::cli;
+use crate::models::PullOutcome;
 
 /// 暂存单个文件（CLI：`git add -- <path>`）。
 pub fn stage_file(worktree_path: &str, file_path: &str) -> AppResult<()> {
@@ -115,12 +116,111 @@ pub fn fetch(worktree_path: &str) -> AppResult<()> {
     run_network(worktree_path, &["fetch", "--all", "--prune"])
 }
 
-/// 拉取并快进（CLI：`git pull --ff-only`）。
+/// 拉取远端。`strategy` 取 `merge`（默认）/ `rebase` / `ff-only`。
 ///
-/// 用 `--ff-only` 是刻意的：界面里没有冲突解决器，宁可明确失败并提示分叉，
-/// 也不要在用户不知情时留下一个半合并的工作区。
-pub fn pull(worktree_path: &str) -> AppResult<()> {
-    run_network(worktree_path, &["pull", "--ff-only"])
+/// 先 `fetch` 再 merge/rebase：这样「领先/落后」是准确值，也避免 `git pull`
+/// 在分叉时按仓库配置悄悄改变策略。冲突不算失败——保留现场交给冲突界面。
+pub fn pull(worktree_path: &str, strategy: Option<&str>) -> AppResult<PullOutcome> {
+    let cwd = Path::new(worktree_path);
+    cli::run(cwd, &["fetch", "--all", "--prune"]).map_err(map_network_error)?;
+    let (ahead, behind) = upstream_counts(cwd)?;
+    merge_or_rebase(cwd, strategy, "@{u}", ahead, behind)
+}
+
+fn merge_or_rebase(
+    cwd: &Path,
+    strategy: Option<&str>,
+    target: &str,
+    ahead: i64,
+    behind: i64,
+) -> AppResult<PullOutcome> {
+    let args: Vec<&str> = match strategy.unwrap_or("merge") {
+        "rebase" => vec!["rebase", target],
+        "ff-only" => vec!["merge", "--ff-only", target],
+        _ => vec!["merge", "--no-edit", target],
+    };
+
+    match cli::run(cwd, &args) {
+        Ok(_) => Ok(PullOutcome {
+            status: pull_status(strategy, ahead, behind),
+            ahead,
+            behind,
+        }),
+        // 冲突不是错误：保留合并/变基现场，交给前端的冲突界面处理。
+        Err(error) if is_conflict(&error) => Ok(PullOutcome {
+            status: "conflict".to_string(),
+            ahead,
+            behind,
+        }),
+        Err(error) => Err(map_pull_error(error)),
+    }
+}
+
+fn pull_status(strategy: Option<&str>, ahead: i64, behind: i64) -> String {
+    if behind == 0 {
+        return "up-to-date".to_string();
+    }
+    if ahead == 0 {
+        return "fast-forwarded".to_string();
+    }
+    match strategy.unwrap_or("merge") {
+        "rebase" => "rebased".to_string(),
+        _ => "merged".to_string(),
+    }
+}
+
+/// 读取当前分支相对上游的领先 / 落后提交数；没有上游时报 NO_UPSTREAM。
+fn upstream_counts(cwd: &Path) -> AppResult<(i64, i64)> {
+    cli::run(
+        cwd,
+        &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
+    )
+    .map_err(|_| AppError::new("NO_UPSTREAM", "当前分支没有上游分支，无法拉取"))?;
+    counts_against(cwd, "@{u}")
+}
+
+fn counts_against(cwd: &Path, reference: &str) -> AppResult<(i64, i64)> {
+    let spec = format!("HEAD...{reference}");
+    let counts = cli::run(cwd, &["rev-list", "--left-right", "--count", &spec])?;
+    let mut parts = counts.split_whitespace();
+    let ahead = parts.next().and_then(|value| value.parse().ok()).unwrap_or(0);
+    let behind = parts.next().and_then(|value| value.parse().ok()).unwrap_or(0);
+    Ok((ahead, behind))
+}
+
+fn is_conflict(error: &AppError) -> bool {
+    let haystack = format!(
+        "{}\n{}",
+        error.message,
+        error.detail.clone().unwrap_or_default()
+    );
+    [
+        "CONFLICT",
+        "Automatic merge failed",
+        "could not apply",
+        "needs merge",
+    ]
+    .iter()
+    .any(|needle| haystack.contains(needle))
+}
+
+fn map_pull_error(error: AppError) -> AppError {
+    let haystack = format!(
+        "{}\n{}",
+        error.message,
+        error.detail.clone().unwrap_or_default()
+    );
+    if haystack.contains("would be overwritten")
+        || haystack.contains("Please commit your changes or stash them")
+        || haystack.contains("local changes")
+    {
+        return AppError::new(
+            "DIRTY_WORKTREE",
+            "工作区有未提交的改动，请先提交或贮藏后再拉取",
+        )
+        .with_detail(error.message);
+    }
+    map_network_error(error)
 }
 
 /// 推送当前分支（CLI：`git push`）。
@@ -283,11 +383,20 @@ pub fn discard_all(worktree_path: &str, include_untracked: bool) -> AppResult<()
 }
 
 /// 游离头拉取：显式指定远端与分支（CLI：`git pull --ff-only <remote> <branch>`）。
-pub fn pull_remote_branch(worktree_path: &str, remote: &str, branch: &str) -> AppResult<()> {
+pub fn pull_remote_branch(
+    worktree_path: &str,
+    remote: &str,
+    branch: &str,
+    strategy: Option<&str>,
+) -> AppResult<PullOutcome> {
     if remote.trim().is_empty() || branch.trim().is_empty() {
         return Err(AppError::new("INVALID_ARGUMENT", "远端与分支名不能为空"));
     }
-    run_network(worktree_path, &["pull", "--ff-only", remote, branch])
+
+    let cwd = Path::new(worktree_path);
+    cli::run(cwd, &["fetch", "--prune", remote, branch]).map_err(map_network_error)?;
+    let (ahead, behind) = counts_against(cwd, "FETCH_HEAD").unwrap_or((0, 0));
+    merge_or_rebase(cwd, strategy, "FETCH_HEAD", ahead, behind)
 }
 
 /// 游离头推送：先建本地分支并切换，再推送到远端并建立跟踪。
@@ -476,4 +585,170 @@ mod tests {
         assert!(testkit::status_porcelain(&repo).trim().is_empty());
     }
 
+}
+
+#[cfg(test)]
+mod pull_tests {
+    use super::*;
+    use crate::git::testkit::{self, Sandbox};
+    use std::path::{Path, PathBuf};
+
+    struct Fixture {
+        _sandbox: Sandbox,
+        local: PathBuf,
+        peer: PathBuf,
+    }
+
+    fn path_of(path: &Path) -> String {
+        path.to_string_lossy().into_owned()
+    }
+
+    fn fixture(name: &str) -> Fixture {
+        let sandbox = Sandbox::new(name);
+        let root = sandbox.path().to_path_buf();
+        let bare = root.join("remote.git");
+        testkit::git(
+            &root,
+            &["init", "-q", "--bare", "-b", "main", &path_of(&bare)],
+        );
+
+        let seed = root.join("seed");
+        std::fs::create_dir_all(&seed).expect("创建 seed 目录");
+        testkit::git(&seed, &["init", "-q", "-b", "main"]);
+        testkit::git(&seed, &["config", "user.name", "Bonsai Test"]);
+        testkit::git(&seed, &["config", "user.email", "test@yuanbonsai.local"]);
+        testkit::write(&seed, "shared.txt", "base\n");
+        testkit::commit_all(&seed, "initial");
+        testkit::git(&seed, &["remote", "add", "origin", &path_of(&bare)]);
+        testkit::git(&seed, &["push", "-q", "-u", "origin", "main"]);
+
+        let clone = |name: &str| {
+            let dest = root.join(name);
+            testkit::git(&root, &["clone", "-q", &path_of(&bare), &path_of(&dest)]);
+            testkit::git(&dest, &["config", "user.name", "Bonsai Test"]);
+            testkit::git(&dest, &["config", "user.email", "test@yuanbonsai.local"]);
+            dest
+        };
+
+        Fixture {
+            local: clone("local"),
+            peer: clone("peer"),
+            _sandbox: sandbox,
+        }
+    }
+
+    fn commit_and_push(repo: &Path, file: &str, content: &str, message: &str) {
+        testkit::write(repo, file, content);
+        testkit::commit_all(repo, message);
+        testkit::git(repo, &["push", "-q", "origin", "HEAD:main"]);
+    }
+
+    fn parent_count(repo: &Path) -> usize {
+        testkit::git(repo, &["rev-list", "--parents", "-n1", "HEAD"])
+            .split_whitespace()
+            .count()
+            - 1
+    }
+
+    #[test]
+    fn pull_fast_forwards_when_only_remote_ahead() {
+        let fixture = fixture("pull-ff");
+        commit_and_push(&fixture.peer, "peer.txt", "peer\n", "peer change");
+
+        let outcome = pull(&path_of(&fixture.local), Some("merge")).expect("拉取");
+        assert_eq!(outcome.status, "fast-forwarded");
+        assert_eq!(outcome.behind, 1);
+        assert_eq!(outcome.ahead, 0);
+        assert_eq!(testkit::read(&fixture.local, "peer.txt"), "peer\n");
+    }
+
+    #[test]
+    fn pull_merges_diverged_branches() {
+        let fixture = fixture("pull-merge");
+        commit_and_push(&fixture.peer, "peer.txt", "peer\n", "peer change");
+        testkit::write(&fixture.local, "local.txt", "local\n");
+        testkit::commit_all(&fixture.local, "local change");
+
+        let outcome = pull(&path_of(&fixture.local), Some("merge")).expect("拉取");
+        assert_eq!(outcome.status, "merged");
+        assert_eq!(outcome.ahead, 1);
+        assert_eq!(outcome.behind, 1);
+        assert_eq!(parent_count(&fixture.local), 2, "合并应产生两个父提交");
+        assert_eq!(testkit::read(&fixture.local, "peer.txt"), "peer\n");
+        assert_eq!(testkit::read(&fixture.local, "local.txt"), "local\n");
+    }
+
+    #[test]
+    fn pull_rebases_diverged_branches() {
+        let fixture = fixture("pull-rebase");
+        commit_and_push(&fixture.peer, "peer.txt", "peer\n", "peer change");
+        testkit::write(&fixture.local, "local.txt", "local\n");
+        testkit::commit_all(&fixture.local, "local change");
+
+        let outcome = pull(&path_of(&fixture.local), Some("rebase")).expect("拉取");
+        assert_eq!(outcome.status, "rebased");
+        assert_eq!(parent_count(&fixture.local), 1, "变基后应为线性历史");
+        let log = testkit::git(&fixture.local, &["log", "--format=%s"]);
+        let subjects: Vec<&str> = log.lines().collect();
+        assert_eq!(subjects[0], "local change");
+        assert_eq!(subjects[1], "peer change");
+    }
+
+    #[test]
+    fn pull_ff_only_rejects_divergence() {
+        let fixture = fixture("pull-ff-only");
+        commit_and_push(&fixture.peer, "peer.txt", "peer\n", "peer change");
+        testkit::write(&fixture.local, "local.txt", "local\n");
+        testkit::commit_all(&fixture.local, "local change");
+
+        let error = pull(&path_of(&fixture.local), Some("ff-only")).expect_err("应拒绝分叉");
+        assert_eq!(error.code, "PULL_NOT_FAST_FORWARD");
+    }
+
+    #[test]
+    fn pull_conflict_keeps_merge_state() {
+        let fixture = fixture("pull-conflict");
+        commit_and_push(&fixture.peer, "shared.txt", "peer\n", "peer edit");
+        testkit::write(&fixture.local, "shared.txt", "local\n");
+        testkit::commit_all(&fixture.local, "local edit");
+
+        let outcome = pull(&path_of(&fixture.local), Some("merge")).expect("冲突不算失败");
+        assert_eq!(outcome.status, "conflict");
+        let status = testkit::status_porcelain(&fixture.local);
+        assert!(status.contains("UU shared.txt"), "应保留冲突现场：{status}");
+
+        let state = crate::git::operation::state(&path_of(&fixture.local)).expect("读取状态");
+        assert!(state.in_progress);
+        assert_eq!(state.kind, "merge");
+    }
+
+    #[test]
+    fn pull_without_upstream_reports_no_upstream() {
+        let sandbox = Sandbox::new("pull-no-upstream");
+        let repo = sandbox.repo_with_commit("a.txt", "a\n");
+        let error = pull(&path_of(&repo), Some("merge")).expect_err("没有上游");
+        assert_eq!(error.code, "NO_UPSTREAM");
+    }
+
+    #[test]
+    fn pull_dirty_worktree_reports_dirty() {
+        let fixture = fixture("pull-dirty");
+        commit_and_push(&fixture.peer, "shared.txt", "peer\n", "peer edit");
+        testkit::write(&fixture.local, "shared.txt", "unstaged local\n");
+
+        let error = pull(&path_of(&fixture.local), Some("merge")).expect_err("脏工作区");
+        assert_eq!(error.code, "DIRTY_WORKTREE");
+    }
+
+    #[test]
+    fn pull_remote_branch_uses_strategy() {
+        let fixture = fixture("pull-remote");
+        commit_and_push(&fixture.peer, "peer.txt", "peer\n", "peer change");
+
+        let outcome =
+            pull_remote_branch(&path_of(&fixture.local), "origin", "main", Some("merge"))
+                .expect("拉取远程分支");
+        assert_eq!(outcome.status, "fast-forwarded");
+        assert_eq!(testkit::read(&fixture.local, "peer.txt"), "peer\n");
+    }
 }

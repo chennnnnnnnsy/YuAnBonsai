@@ -91,13 +91,14 @@ The frontend always passes `noFf: true` to `merge_branch` (keeping the merge com
 | Command | Arguments | Returns |
 | --- | --- | --- |
 | `fetch` | `worktreePath` | `()` (`fetch --all --prune`) |
-| `pull` | `worktreePath` | `()` (`pull --ff-only`) |
+| `pull` | `worktreePath`, `strategy?` (`merge`/`rebase`/`ff-only`) | `PullOutcome` |
 | `push` | `worktreePath` | `()` |
-| `pull_remote_branch` | `worktreePath`, `remote`, `branch` | `()` (pull on a detached HEAD) |
+| `pull_remote_branch` | `worktreePath`, `remote`, `branch`, `strategy?` | `PullOutcome` (pull on a detached HEAD) |
 | `push_new_branch` | `worktreePath`, `branch`, `remote` | `()` (push on a detached HEAD: create branch → push → set upstream) |
 | `get_settings` | — | `AppSettings` |
 | `save_split_ratio` | `ratio` | `AppSettings` |
 | `save_commit_detail_ratio` | `ratio` | `AppSettings` |
+| `save_pull_strategy` | `strategy` (`merge`/`rebase`/`ff-only`) | `AppSettings` |
 | `get_open_with` | — | `OpenWithOption[]` (with `installed`) |
 | `default_open_with` | — | `OpenWithEntry[]` |
 | `save_open_with` | `entries` | `AppSettings` |

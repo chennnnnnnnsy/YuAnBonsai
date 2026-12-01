@@ -42,6 +42,8 @@ export function formatErrorDetail(payload: AppErrorPayload): string {
  */
 const CODE_KEYS: Record<string, string> = {
   REMOTE_OUT_OF_DATE: 'error.remoteOutOfDate',
+  NO_UPSTREAM: 'error.noUpstream',
+  DIRTY_WORKTREE: 'error.dirtyWorktree',
 };
 
 export function errorText(

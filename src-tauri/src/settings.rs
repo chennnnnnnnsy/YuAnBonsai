@@ -23,6 +23,9 @@ pub struct AppSettings {
     /// 「打开目录」的候选工具，默认给出系统终端 / VSCode / Zed / Cursor
     #[serde(default = "default_open_with")]
     pub open_with: Vec<OpenWithEntry>,
+    /// 拉取策略：merge（默认）/ rebase / ff-only
+    #[serde(default = "default_pull_strategy")]
+    pub pull_strategy: String,
 }
 
 fn default_split_ratio() -> f64 {
@@ -37,12 +40,25 @@ fn default_open_with() -> Vec<OpenWithEntry> {
     open_with::defaults()
 }
 
+fn default_pull_strategy() -> String {
+    "merge".to_string()
+}
+
+fn normalize_pull_strategy(value: &str) -> String {
+    match value {
+        "rebase" => "rebase".to_string(),
+        "ff-only" => "ff-only".to_string(),
+        _ => "merge".to_string(),
+    }
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
             split_ratio: 0.4,
             commit_detail_ratio: 0.7,
             open_with: default_open_with(),
+            pull_strategy: default_pull_strategy(),
         }
     }
 }
@@ -67,6 +83,7 @@ fn read_file(file: &Path) -> AppSettings {
             } else {
                 settings.open_with
             },
+            pull_strategy: normalize_pull_strategy(&settings.pull_strategy),
         })
         .unwrap_or_default()
 }
@@ -111,6 +128,14 @@ pub fn save_split_ratio(app: &AppHandle, ratio: f64) -> AppResult<AppSettings> {
     Ok(settings)
 }
 
+pub fn save_pull_strategy(app: &AppHandle, strategy: &str) -> AppResult<AppSettings> {
+    let file = config_file(app)?;
+    let mut settings = read_file(&file);
+    settings.pull_strategy = normalize_pull_strategy(strategy);
+    write_file(&file, &settings)?;
+    Ok(settings)
+}
+
 pub fn save_open_with(app: &AppHandle, entries: Vec<OpenWithEntry>) -> AppResult<AppSettings> {
     let file = config_file(app)?;
     let mut settings = read_file(&file);
@@ -151,6 +176,7 @@ mod tests {
                 split_ratio: 0.95,
                 commit_detail_ratio: 0.7,
                 open_with: default_open_with(),
+                pull_strategy: default_pull_strategy(),
             },
         )
         .expect("写入");
@@ -168,6 +194,7 @@ mod tests {
         assert!((settings.split_ratio - 0.33).abs() < f64::EPSILON);
         assert!((settings.commit_detail_ratio - 0.7).abs() < f64::EPSILON);
         assert_eq!(settings.open_with.len(), 4);
+        assert_eq!(settings.pull_strategy, "merge");
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -182,6 +209,7 @@ mod tests {
                 split_ratio: 0.55,
                 commit_detail_ratio: 2.0,
                 open_with: default_open_with(),
+                pull_strategy: default_pull_strategy(),
             },
         )
         .expect("写入");

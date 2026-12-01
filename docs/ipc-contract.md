@@ -91,13 +91,14 @@
 | 命令 | 参数 | 返回 |
 | --- | --- | --- |
 | `fetch` | `worktreePath` | `()`（`fetch --all --prune`） |
-| `pull` | `worktreePath` | `()`（`pull --ff-only`） |
+| `pull` | `worktreePath`、`strategy?`（`merge`/`rebase`/`ff-only`） | `PullOutcome` |
 | `push` | `worktreePath` | `()` |
-| `pull_remote_branch` | `worktreePath`、`remote`、`branch` | `()`（游离头 pull 用） |
+| `pull_remote_branch` | `worktreePath`、`remote`、`branch`、`strategy?` | `PullOutcome`（游离头 pull 用） |
 | `push_new_branch` | `worktreePath`、`branch`、`remote` | `()`（游离头 push：新建分支 → 推送 → 绑定） |
 | `get_settings` | — | `AppSettings` |
 | `save_split_ratio` | `ratio` | `AppSettings` |
 | `save_commit_detail_ratio` | `ratio` | `AppSettings` |
+| `save_pull_strategy` | `strategy`（`merge`/`rebase`/`ff-only`） | `AppSettings` |
 | `get_open_with` | — | `OpenWithOption[]`（带 `installed`） |
 | `default_open_with` | — | `OpenWithEntry[]` |
 | `save_open_with` | `entries` | `AppSettings` |

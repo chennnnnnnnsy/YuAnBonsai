@@ -123,6 +123,8 @@
 
 `SyncOutcome { status, state }`，`status` 取 `clean`（已完成）或 `conflicts`（停在冲突态）。
 
+`PullOutcome { status, ahead, behind }`：`status` 取 `up-to-date` / `fast-forwarded` / `merged` / `rebased` / `conflict`；`ahead` / `behind` 是拉取前相对上游的提交数。`conflict` 不是错误——合并/变基现场会保留，前端据此切到冲突界面。
+
 ## ConflictFile / ConflictChunk
 
 `ConflictFile`：`path`、`isBinary`、三侧总行数 `oursTotal/theirsTotal/baseTotal`、`trailingNewline`、`truncated`、两侧语义标签 `oursLabel/theirsLabel`、`chunks[]`。
@@ -143,6 +145,7 @@
 | `splitRatio` | 0.4 | 0.2 ~ 0.7（文件状态/贮藏左右分栏） |
 | `commitDetailRatio` | 0.7 | 0.2 ~ 0.85（提交详情浮层高度） |
 | `openWith` | 按平台内置（macOS：Terminal/VSCode/Zed/Cursor；Windows：wt/code/cursor；Linux：gnome-terminal/code/cursor） | 「打开目录」工具列表；空数组回落到平台默认 |
+| `pullStrategy` | `merge` | `merge` / `rebase` / `ff-only`；非法值回落到 `merge` |
 
 两个比例字段都带 `#[serde(default = "...")]`：旧版本写下的 `settings.json` 缺字段时不会解析失败、不会把用户已有比例重置。
 

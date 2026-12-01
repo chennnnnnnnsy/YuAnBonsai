@@ -123,6 +123,8 @@ A **change**, not a file: if the same file is staged and then modified again, tw
 
 `SyncOutcome { status, state }`, where `status` is either `clean` (completed) or `conflicts` (stopped in a conflicted state).
 
+`PullOutcome { status, ahead, behind }`: `status` is one of `up-to-date` / `fast-forwarded` / `merged` / `rebased` / `conflict`; `ahead` / `behind` are the commit counts relative to the upstream before the pull. `conflict` is not an error — the merge/rebase state is preserved and the frontend switches to the conflict UI.
+
 ## ConflictFile / ConflictChunk
 
 `ConflictFile`: `path`, `isBinary`, per-side total line counts `oursTotal/theirsTotal/baseTotal`, `trailingNewline`, `truncated`, per-side semantic labels `oursLabel/theirsLabel`, `chunks[]`.
@@ -143,6 +145,7 @@ Reason: during a rebase, git's ours is the upstream and theirs is the commit bei
 | `splitRatio` | 0.4 | 0.2 ~ 0.7 (files/stash left-right split) |
 | `commitDetailRatio` | 0.7 | 0.2 ~ 0.85 (commit detail overlay height) |
 | `openWith` | built per platform (macOS: Terminal/VSCode/Zed/Cursor; Windows: wt/code/cursor; Linux: gnome-terminal/code/cursor) | "Open directory" tool list; an empty array falls back to the platform defaults |
+| `pullStrategy` | `merge` | `merge` / `rebase` / `ff-only`; invalid values fall back to `merge` |
 
 Both ratio fields carry `#[serde(default = "...")]`: a `settings.json` written by an older version that lacks the field will neither fail to parse nor reset the user's existing ratios.
 

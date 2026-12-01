@@ -181,8 +181,11 @@ fn fetch(worktree_path: String) -> AppResult<()> {
 }
 
 #[tauri::command(async)]
-fn pull(worktree_path: String) -> AppResult<()> {
-    git::actions::pull(&worktree_path)
+fn pull(
+    worktree_path: String,
+    strategy: Option<String>,
+) -> AppResult<crate::models::PullOutcome> {
+    git::actions::pull(&worktree_path, strategy.as_deref())
 }
 
 #[tauri::command(async)]
@@ -317,6 +320,12 @@ fn get_settings(app: AppHandle) -> AppResult<settings::AppSettings> {
     settings::load(&app)
 }
 
+/// 保存拉取策略
+#[tauri::command(async)]
+fn save_pull_strategy(app: AppHandle, strategy: String) -> AppResult<settings::AppSettings> {
+    settings::save_pull_strategy(&app, &strategy)
+}
+
 /// Phase 7：保存左右分栏比例
 #[tauri::command(async)]
 fn save_split_ratio(app: AppHandle, ratio: f64) -> AppResult<settings::AppSettings> {
@@ -389,8 +398,13 @@ fn discard_all(worktree_path: String, include_untracked: bool) -> AppResult<()> 
 
 /// Phase 6：游离头拉取指定远程分支
 #[tauri::command(async)]
-fn pull_remote_branch(worktree_path: String, remote: String, branch: String) -> AppResult<()> {
-    git::actions::pull_remote_branch(&worktree_path, &remote, &branch)
+fn pull_remote_branch(
+    worktree_path: String,
+    remote: String,
+    branch: String,
+    strategy: Option<String>,
+) -> AppResult<crate::models::PullOutcome> {
+    git::actions::pull_remote_branch(&worktree_path, &remote, &branch, strategy.as_deref())
 }
 
 /// Phase 6：游离头新建分支并推送（推送后工作区即绑定该分支）
