@@ -29,7 +29,7 @@ With several branches in flight, a traditional client makes you stash, switch, a
 3. **Explicit writes** — pull defaults to `merge` and can be switched to `rebase` or `ff-only` in Settings; detached-HEAD push must create a branch first.
 4. **No hidden magic** — non-main worktrees cannot switch branches, configuration lives in the app config dir, and destructive actions always confirm.
 
-Current source version **0.1.2** (unreleased; latest release v0.1.1). See [docs/en/history.md](docs/en/history.md) for the roadmap of what landed when.
+Current version **0.1.2**. See [docs/en/history.md](docs/en/history.md) for the roadmap of what landed when.
 
 ## Install
 
