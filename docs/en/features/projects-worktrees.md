@@ -128,3 +128,10 @@ Detached-HEAD worktree: `reset()` + `COMMIT_GRAPH`, because the file status tab 
 - Changing the worktree ordering rules: `src/lib/worktree.ts::sortWorktrees` + `Sidebar`, `WorktreeManagerModal`.
 - Changing binding/switching rules: `worktree.rs::checkout`, `useRepoStore.selectBranch`, `Sidebar.handleLocalBranch`, and the dropdown option filtering in `ActionBar` (it lists only branches not bound to another worktree).
 - Deleting a project (including disk deletion): `projects.rs::remove_at`; note that worktrees must be removed before the main directory.
+
+## 0.1.2 UI update (entry points and dialogs)
+
+- "Manage worktrees" moved from the top bar to the right of the "Worktrees" group header in the sidebar; the top bar keeps only the project dropdown and `Fetch / Pull / Push`.
+- The create-worktree dialog now has a "Browse…" button next to the target path that opens the system folder picker and appends a directory name (detached worktrees still use `{project}-{7 random chars}`).
+- All three creation modes accept local branches, remote branches and tags as start points. "Existing branch" only lists remote branches that are not checked out anywhere and have **no same-named local branch** (picking one first creates the local branch, then the worktree).
+- The manage-worktrees, manage-branches and manage-stashes dialogs all have a search box.

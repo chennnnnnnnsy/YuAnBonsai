@@ -3,11 +3,13 @@ import { Alert, App, Button, Form, Input, Modal, Radio, Select, Typography } fro
 import { useRepoStore } from '@/stores/useRepoStore';
 import type { CreateWorktreeInput, WorktreeMode } from '@/api/types';
 import {
+  branchToDirName,
   deriveDetachedTarget,
   deriveWorktreeTarget,
   isAbsolutePath,
   branchNameError,
 } from '@/lib/worktree';
+import { localNameForRemote } from '@/lib/gitRefs';
 import { useT } from '@/i18n';
 import { formatErrorDetail } from '@/api/errors';
 import type { AppErrorPayload } from '@/api/types';
@@ -18,6 +20,17 @@ interface FormValues {
   newBranch?: string;
   startPoint?: string;
   target: string;
+}
+
+/** 「已有分支」下拉里用前缀区分本地/远程；提交时再拆开。 */
+const LOCAL_PREFIX = 'l:';
+const REMOTE_PREFIX = 'r:';
+
+function unwrapBranch(value: string | undefined): string {
+  if (!value) return '';
+  return value.startsWith(LOCAL_PREFIX) || value.startsWith(REMOTE_PREFIX)
+    ? value.slice(2)
+    : value;
 }
 
 export function CreateWorktreeModal({ open, onClose }: { open: boolean; onClose(): void }) {
@@ -47,16 +60,67 @@ export function CreateWorktreeModal({ open, onClose }: { open: boolean; onClose(
     [branches.local, usedBranches],
   );
 
+  /** 远程分支：只列出「本地还没有同名分支」且「同名本地分支没被其他工作区占用」的。 */
+  const freeRemotes = useMemo(
+    () =>
+      branches.remote.filter((item) => {
+        const localName = localNameForRemote(item.name);
+        if (branches.local.some((branch) => branch.name === localName)) return false;
+        return !usedBranches.has(localName);
+      }),
+    [branches.remote, branches.local, usedBranches],
+  );
+
+  const existingOptions = useMemo(
+    () => [
+      {
+        label: t('sidebar.localBranches'),
+        options: freeBranches.map((item) => ({
+          label: item.name,
+          value: `${LOCAL_PREFIX}${item.name}`,
+        })),
+      },
+      ...(freeRemotes.length > 0
+        ? [
+            {
+              label: t('sidebar.remoteBranches'),
+              options: freeRemotes.map((item) => ({
+                label: item.name,
+                value: `${REMOTE_PREFIX}${item.name}`,
+              })),
+            },
+          ]
+        : []),
+    ],
+    [freeBranches, freeRemotes, t],
+  );
+
   const startPointOptions = useMemo(() => {
-    const options = branches.local.map((item) => ({ label: item.name, value: item.name }));
-    if (mode === 'detached') {
-      options.push(...branches.tags.map((tag) => ({ label: `tag: ${tag}`, value: tag })));
-    }
-    if (!options.some((option) => option.value === 'HEAD')) {
-      options.push({ label: t('worktree.headOption'), value: 'HEAD' });
-    }
-    return options;
-  }, [branches.local, branches.tags, mode, t]);
+    const groups = [
+      {
+        label: t('sidebar.localBranches'),
+        options: branches.local.map((item) => ({ label: item.name, value: item.name })),
+      },
+      ...(branches.remote.length > 0
+        ? [
+            {
+              label: t('sidebar.remoteBranches'),
+              options: branches.remote.map((item) => ({ label: item.name, value: item.name })),
+            },
+          ]
+        : []),
+      ...(branches.tags.length > 0
+        ? [
+            {
+              label: t('sidebar.tags'),
+              options: branches.tags.map((tag) => ({ label: `tag: ${tag}`, value: tag })),
+            },
+          ]
+        : []),
+      { label: t('worktree.headOption'), options: [{ label: 'HEAD', value: 'HEAD' }] },
+    ];
+    return groups;
+  }, [branches.local, branches.remote, branches.tags, t]);
 
   useEffect(() => {
     if (!open) return;
@@ -68,7 +132,7 @@ export function CreateWorktreeModal({ open, onClose }: { open: boolean; onClose(
     const firstFree = free[0]?.name ?? state.branches.local[0]?.name ?? '';
     form.setFieldsValue({
       mode: 'existing',
-      branch: firstFree,
+      branch: firstFree ? `${LOCAL_PREFIX}${firstFree}` : undefined,
       newBranch: '',
       startPoint: state.currentBranch ?? firstFree ?? 'HEAD',
       target: firstFree ? deriveWorktreeTarget(state.currentRepoPath ?? '', firstFree) : '',
@@ -87,7 +151,8 @@ export function CreateWorktreeModal({ open, onClose }: { open: boolean; onClose(
       if (startPoint) form.setFieldValue('target', deriveDetachedTarget(repoPath));
       return;
     }
-    const key = mode === 'new' ? newBranch.trim() : form.getFieldValue('branch');
+    const key =
+      mode === 'new' ? newBranch.trim() : unwrapBranch(form.getFieldValue('branch') as string | undefined);
     if (key) form.setFieldValue('target', deriveWorktreeTarget(repoPath, key));
   }, [mode, newBranch, startPoint, open, repoPath, targetTouched, form]);
 
@@ -110,11 +175,27 @@ export function CreateWorktreeModal({ open, onClose }: { open: boolean; onClose(
       }
     }
 
+    setSubmitting(true);
+    setError(null);
+
+    // 选远程分支时：先建同名本地分支（自动跟踪），再用它创建工作区。
+    let branchName = unwrapBranch(values.branch);
+    if (values.mode === 'existing' && values.branch?.startsWith(REMOTE_PREFIX)) {
+      const localName = localNameForRemote(branchName);
+      const branchFailure = await useRepoStore.getState().createBranch(localName, branchName);
+      if (branchFailure) {
+        setSubmitting(false);
+        setError(branchFailure);
+        return;
+      }
+      branchName = localName;
+    }
+
     const input: CreateWorktreeInput = {
       repoPath: repoPath ?? '',
       mode: values.mode,
       target: values.target.trim(),
-      branch: values.mode === 'existing' ? (values.branch ?? null) : null,
+      branch: values.mode === 'existing' ? branchName : null,
       newBranch: values.mode === 'new' ? (values.newBranch?.trim() ?? null) : null,
       startPoint:
         values.mode === 'new' || values.mode === 'detached'
@@ -122,8 +203,6 @@ export function CreateWorktreeModal({ open, onClose }: { open: boolean; onClose(
           : null,
     };
 
-    setSubmitting(true);
-    setError(null);
     const failure = await createWorktree(input);
     setSubmitting(false);
     if (failure) {
@@ -176,8 +255,10 @@ export function CreateWorktreeModal({ open, onClose }: { open: boolean; onClose(
             }
           >
             <Select
+              showSearch
+              optionFilterProp="label"
               placeholder={t('worktree.placeholderBranch')}
-              options={freeBranches.map((item) => ({ label: item.name, value: item.name }))}
+              options={existingOptions}
             />
           </Form.Item>
         )}
@@ -199,7 +280,12 @@ export function CreateWorktreeModal({ open, onClose }: { open: boolean; onClose(
               label={t('worktree.startPointLabel')}
               extra={t('worktree.startPointExtra')}
             >
-              <Select options={startPointOptions} showSearch onChange={setStartPoint} />
+              <Select
+                options={startPointOptions}
+                showSearch
+                optionFilterProp="label"
+                onChange={setStartPoint}
+              />
             </Form.Item>
           </>
         )}
@@ -210,7 +296,12 @@ export function CreateWorktreeModal({ open, onClose }: { open: boolean; onClose(
             label={t('worktree.commitLabel')}
             extra={t('worktree.detachedHint')}
           >
-            <Select options={startPointOptions} showSearch onChange={setStartPoint} />
+            <Select
+              options={startPointOptions}
+              showSearch
+              optionFilterProp="label"
+              onChange={setStartPoint}
+            />
           </Form.Item>
         )}
 
@@ -237,7 +328,33 @@ export function CreateWorktreeModal({ open, onClose }: { open: boolean; onClose(
             </span>
           }
         >
-          <Input onChange={() => setTargetTouched(true)} placeholder="/Users/you/codes/repo-feature" />
+          <Input
+            onChange={() => setTargetTouched(true)}
+            placeholder="/Users/you/codes/repo-feature"
+            addonAfter={
+              <Typography.Link
+                onClick={async () => {
+                  const { open: openDialog } = await import('@tauri-apps/plugin-dialog');
+                  const picked = await openDialog({ directory: true, multiple: false });
+                  if (typeof picked !== 'string') return;
+                  const name =
+                    mode === 'detached'
+                      ? deriveDetachedTarget(picked).split('/').pop() ?? 'worktree'
+                      : branchToDirName(
+                          unwrapBranch(
+                            mode === 'new'
+                              ? newBranch.trim()
+                              : (form.getFieldValue('branch') as string | undefined),
+                          ) || 'worktree',
+                        );
+                  form.setFieldValue('target', `${picked}/${name}`);
+                  setTargetTouched(true);
+                }}
+              >
+                {t('worktree.chooseDir')}
+              </Typography.Link>
+            }
+          />
         </Form.Item>
 
         {error && (

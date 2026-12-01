@@ -2689,3 +2689,104 @@ body.detail-resizing {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* ---------- 十二项 UI 调整 ---------- */
+
+.sidebar {
+  overflow: hidden;
+  padding: 0;
+}
+
+.sidebar__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 6px 8px;
+}
+
+.sidebar__foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--serene-border-soft);
+  background: var(--serene-bg-panel);
+}
+
+.sidebar--collapsed .sidebar__foot {
+  margin-top: auto;
+  flex-direction: column;
+  border-top: none;
+  padding-top: 10px;
+}
+
+.sidebar-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 2px 30px;
+  font-size: 11.5px;
+  color: var(--serene-text-tertiary);
+}
+
+.sidebar-branch-groups {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-item__label {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.action-bar__identity {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.action-bar__buttons--inline {
+  margin-left: 2px;
+}
+
+.action-bar__buttons--end {
+  margin-left: auto;
+}
+
+.branch-menu__tag {
+  font-size: 11px;
+  color: var(--serene-text-tertiary);
+}
+
+.manager-search {
+  margin-bottom: 10px;
+}
+
+.manager-section {
+  margin-bottom: 14px;
+}
+
+.manager-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 2px 8px;
+  font-size: 12px;
+  color: var(--serene-text-secondary);
+}
+
+.manager-section__count {
+  color: var(--serene-text-tertiary);
+  font-size: 11.5px;
+}
+
+.branch-manager__remote-icon {
+  width: 20px;
+  color: var(--serene-text-tertiary);
+}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { App, Button, Checkbox, Empty, Modal, Typography } from 'antd';
+import { App, Button, Checkbox, Empty, Input, Modal, Typography } from 'antd';
 import { InboxOutlined } from '@ant-design/icons';
 
 import { formatDateTime } from '@/lib/time';
@@ -26,8 +26,14 @@ export function StashManagerModal({ open, onClose }: StashManagerModalProps) {
 
   const [selected, setSelected] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
+  const [keyword, setKeyword] = useState('');
 
-  const ordered = useMemo(() => [...stashes].sort((a, b) => a.index - b.index), [stashes]);
+  const ordered = useMemo(() => {
+    const value = keyword.trim().toLowerCase();
+    const list = [...stashes].sort((a, b) => a.index - b.index);
+    if (!value) return list;
+    return list.filter((stash) => stash.message.toLowerCase().includes(value));
+  }, [stashes, keyword]);
   const selectedCount = selected.length;
   const allSelected = ordered.length > 0 && selectedCount === ordered.length;
 
@@ -90,6 +96,14 @@ export function StashManagerModal({ open, onClose }: StashManagerModalProps) {
       <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
         {t('stash.manageHint')}
       </Typography.Paragraph>
+      <Input
+        allowClear
+        size="small"
+        className="manager-search"
+        placeholder={t('stash.searchPlaceholder')}
+        value={keyword}
+        onChange={(event) => setKeyword(event.target.value)}
+      />
 
       {ordered.length === 0 ? (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('sidebar.emptyStashes')} />

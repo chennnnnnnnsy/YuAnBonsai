@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { App, Button, Checkbox, Empty, Input, Modal, Space, Tag, Tooltip, Typography } from 'antd';
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import { CloudOutlined, DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 
 import { useT } from '@/i18n';
 import { basename } from '@/lib/path';
+import { localNameForRemote } from '@/lib/gitRefs';
 import { useRepoStore } from '@/stores/useRepoStore';
 import type { AppErrorPayload, BranchInfo } from '@/api/types';
 import { NewBranchModal } from './BranchModals';
@@ -25,12 +26,15 @@ export function BranchManagerModal({ open, onClose }: BranchManagerModalProps) {
   const deleteBranch = useRepoStore((state) => state.deleteBranch);
   const deleteBranchWithWorktree = useRepoStore((state) => state.deleteBranchWithWorktree);
   const renameBranch = useRepoStore((state) => state.renameBranch);
+  const createBranch = useRepoStore((state) => state.createBranch);
 
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [renameTarget, setRenameTarget] = useState<BranchInfo | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [creatingRemote, setCreatingRemote] = useState<string | null>(null);
 
   const mainBranch = useMemo(
     () => worktrees.find((item) => item.isMain)?.branch ?? null,
@@ -48,9 +52,22 @@ export function BranchManagerModal({ open, onClose }: BranchManagerModalProps) {
     return map;
   }, [worktrees]);
 
-  const removable = branches.local.filter((branch) => branch.name !== mainBranch);
+  const filteredLocal = useMemo(() => {
+    const value = keyword.trim().toLowerCase();
+    if (!value) return branches.local;
+    return branches.local.filter((branch) => branch.name.toLowerCase().includes(value));
+  }, [branches.local, keyword]);
 
-  const selectableNames = removable.map((branch) => branch.name);
+  const filteredRemote = useMemo(() => {
+    const value = keyword.trim().toLowerCase();
+    if (!value) return branches.remote;
+    return branches.remote.filter((branch) => branch.name.toLowerCase().includes(value));
+  }, [branches.remote, keyword]);
+
+  const removable = branches.local.filter((branch) => branch.name !== mainBranch);
+  const selectableNames = removable
+    .filter((branch) => filteredLocal.some((item) => item.name === branch.name))
+    .map((branch) => branch.name);
   const allChecked = selectableNames.length > 0 && selected.length === selectableNames.length;
 
   const toggle = (name: string, checked: boolean) => {
@@ -67,7 +84,7 @@ export function BranchManagerModal({ open, onClose }: BranchManagerModalProps) {
 
   const deleteOne = (branch: BranchInfo) => {
     const bound = boundTo.get(branch.name);
-    const confirmingBound = bound && !bound.isMain;
+    const confirmingBound = Boolean(bound && !bound.isMain);
     modal.confirm({
       title: t('branch.deleteTitle'),
       okText: t('common.delete'),
@@ -75,7 +92,7 @@ export function BranchManagerModal({ open, onClose }: BranchManagerModalProps) {
       cancelText: t('common.cancel'),
       content: confirmingBound ? (
         <Typography.Paragraph type="danger" strong style={{ marginBottom: 0 }}>
-          {t('branch.deleteWithWorktree', { path: bound.path })}
+          {t('branch.deleteWithWorktree', { path: bound?.path ?? '' })}
         </Typography.Paragraph>
       ) : (
         t('branch.deleteConfirm', { name: branch.name })
@@ -97,7 +114,9 @@ export function BranchManagerModal({ open, onClose }: BranchManagerModalProps) {
           title: t('branch.forceDeleteTitle'),
           content: (
             <div>
-              <Typography.Paragraph>{t('branch.forceDeleteBody', { name: branch.name })}</Typography.Paragraph>
+              <Typography.Paragraph>
+                {t('branch.forceDeleteBody', { name: branch.name })}
+              </Typography.Paragraph>
               {failure.detail && (
                 <Typography.Paragraph type="danger" strong style={{ marginBottom: 0 }}>
                   {failure.detail}
@@ -110,7 +129,7 @@ export function BranchManagerModal({ open, onClose }: BranchManagerModalProps) {
           cancelText: t('common.cancel'),
           onOk: async () => {
             const forced = await runDelete(branch.name, true);
-            if (forced) message.error(`${forced.message}`);
+            if (forced) message.error(forced.message);
             else {
               message.success(t('common.delete'));
               setSelected((prev) => prev.filter((item) => item !== branch.name));
@@ -182,13 +201,29 @@ export function BranchManagerModal({ open, onClose }: BranchManagerModalProps) {
     message.success(t('branch.renameTitle'));
   };
 
+  const createLocalFromRemote = async (remoteName: string) => {
+    const localName = localNameForRemote(remoteName);
+    if (branches.local.some((branch) => branch.name === localName)) {
+      message.warning(t('branch.localExists'));
+      return;
+    }
+    setCreatingRemote(remoteName);
+    const failure = await createBranch(localName, remoteName);
+    setCreatingRemote(null);
+    if (failure) {
+      message.error(`${failure.message}${failure.detail ? ` — ${failure.detail}` : ''}`);
+      return;
+    }
+    message.success(t('branch.createdLocal', { name: localName }));
+  };
+
   return (
     <>
       <Modal
         open={open}
         title={t('branch.manageTitle')}
         onCancel={onClose}
-        width={760}
+        width={820}
         footer={
           <Space>
             <Button icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
@@ -201,71 +236,127 @@ export function BranchManagerModal({ open, onClose }: BranchManagerModalProps) {
         }
       >
         <div className="branch-manager__toolbar">
-          <Checkbox
-            checked={allChecked}
-            indeterminate={selected.length > 0 && !allChecked}
-            disabled={selectableNames.length === 0}
-            onChange={(event) => setSelected(event.target.checked ? selectableNames : [])}
-          >
-            {t('branch.localBranches')}
-          </Checkbox>
+          <Input
+            allowClear
+            size="small"
+            className="manager-search"
+            placeholder={t('branch.searchPlaceholder')}
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+          />
           <Typography.Text type="secondary">{t('branch.manageHint')}</Typography.Text>
         </div>
 
-        {branches.local.length === 0 ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('branch.localBranches')} />
-        ) : (
-          <div className="branch-manager__list">
-            {branches.local.map((branch) => {
-              const bound = boundTo.get(branch.name);
-              const isMainBranch = branch.name === mainBranch;
-              const isHead = isMainBranch && currentBranch === branch.name;
-              return (
-                <div className="branch-manager__row" key={branch.name}>
-                  <Checkbox
-                    checked={selected.includes(branch.name)}
-                    disabled={isMainBranch}
-                    onChange={(event) => toggle(branch.name, event.target.checked)}
-                  />
-                  <div className="branch-manager__name">
-                    <span>{branch.name}</span>
-                    {isHead && (
-                      <Tag color="green" bordered={false}>
-                        HEAD
-                      </Tag>
-                    )}
-                    {isMainBranch && <Tag bordered={false}>{t('branch.currentBranch')}</Tag>}
-                    {bound && !bound.isMain && (
-                      <Tag bordered={false}>
-                        {t('branch.boundTo', { name: basename(bound.path) })}
-                      </Tag>
-                    )}
-                    {!bound && <Tag bordered={false}>{t('branch.unbound')}</Tag>}
-                  </div>
-                  <Space size={4}>
-                    <Button size="small" icon={<EditOutlined />} onClick={() => {
-                      setRenameTarget(branch);
-                      setRenameValue(branch.name);
-                    }}>
-                      {t('branch.rename')}
-                    </Button>
-                    <Tooltip title={isMainBranch ? t('branch.currentNoDelete') : undefined}>
+        <div className="manager-section">
+          <div className="manager-section__head">
+            <Checkbox
+              checked={allChecked}
+              indeterminate={selected.length > 0 && !allChecked}
+              disabled={selectableNames.length === 0}
+              onChange={(event) => setSelected(event.target.checked ? selectableNames : [])}
+            >
+              {t('branch.localBranches')}
+            </Checkbox>
+            <span className="manager-section__count">{filteredLocal.length}</span>
+          </div>
+
+          {filteredLocal.length === 0 ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('branch.localBranches')} />
+          ) : (
+            <div className="branch-manager__list">
+              {filteredLocal.map((branch) => {
+                const bound = boundTo.get(branch.name);
+                const isMainBranch = branch.name === mainBranch;
+                const isHead = isMainBranch && currentBranch === branch.name;
+                return (
+                  <div className="branch-manager__row" key={branch.name}>
+                    <Checkbox
+                      checked={selected.includes(branch.name)}
+                      disabled={isMainBranch}
+                      onChange={(event) => toggle(branch.name, event.target.checked)}
+                    />
+                    <div className="branch-manager__name">
+                      <span>{branch.name}</span>
+                      {isHead && (
+                        <Tag color="green" bordered={false}>
+                          HEAD
+                        </Tag>
+                      )}
+                      {isMainBranch && <Tag bordered={false}>{t('branch.currentBranch')}</Tag>}
+                      {bound && !bound.isMain && (
+                        <Tag bordered={false}>
+                          {t('branch.boundTo', { name: basename(bound.path) })}
+                        </Tag>
+                      )}
+                      {!bound && <Tag bordered={false}>{t('branch.unbound')}</Tag>}
+                    </div>
+                    <Space size={4}>
                       <Button
                         size="small"
-                        danger
-                        icon={<DeleteOutlined />}
-                        disabled={isMainBranch}
-                        onClick={() => deleteOne(branch)}
+                        icon={<EditOutlined />}
+                        onClick={() => {
+                          setRenameTarget(branch);
+                          setRenameValue(branch.name);
+                        }}
                       >
-                        {t('branch.delete')}
+                        {t('branch.rename')}
                       </Button>
-                    </Tooltip>
-                  </Space>
-                </div>
-              );
-            })}
+                      <Tooltip title={isMainBranch ? t('branch.currentNoDelete') : undefined}>
+                        <Button
+                          size="small"
+                          danger
+                          icon={<DeleteOutlined />}
+                          disabled={isMainBranch}
+                          onClick={() => deleteOne(branch)}
+                        >
+                          {t('branch.delete')}
+                        </Button>
+                      </Tooltip>
+                    </Space>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="manager-section">
+          <div className="manager-section__head">
+            <span>{t('sidebar.remoteBranches')}</span>
+            <span className="manager-section__count">{filteredRemote.length}</span>
           </div>
-        )}
+          {filteredRemote.length === 0 ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('sidebar.remoteBranches')} />
+          ) : (
+            <div className="branch-manager__list">
+              {filteredRemote.map((branch) => {
+                const localName = localNameForRemote(branch.name);
+                const exists = branches.local.some((item) => item.name === localName);
+                return (
+                  <div className="branch-manager__row" key={branch.fullName}>
+                    <CloudOutlined className="branch-manager__remote-icon" />
+                    <div className="branch-manager__name">
+                      <span>{branch.name}</span>
+                      {exists && <Tag bordered={false}>{t('branch.localTag')}</Tag>}
+                    </div>
+                    <Tooltip title={exists ? t('branch.localExists') : undefined}>
+                      <span>
+                        <Button
+                          size="small"
+                          disabled={exists}
+                          loading={creatingRemote === branch.name}
+                          onClick={() => void createLocalFromRemote(branch.name)}
+                        >
+                          {t('branch.createLocal')}
+                        </Button>
+                      </span>
+                    </Tooltip>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </Modal>
 
       <Modal

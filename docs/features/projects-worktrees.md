@@ -128,3 +128,10 @@ Sidebar 点击工作区
 - 改工作区顺序规则：`src/lib/worktree.ts::sortWorktrees` + `Sidebar`、`WorktreeManagerModal`。
 - 改绑定/切换规则：`worktree.rs::checkout`、`useRepoStore.selectBranch`、`Sidebar.handleLocalBranch`、`ActionBar` 的下拉选项过滤（只列未被其他工作区绑定的分支）。
 - 删除项目（连带删盘）：`projects.rs::remove_at`，注意先删 worktree 再删主目录。
+
+## 0.1.2 UI 调整（入口与弹窗）
+
+- 「管理工作区」入口从顶栏移到左栏「工作区」分组标题右侧；顶栏只保留项目下拉与 `Fetch / Pull / Push`。
+- 创建工作区弹窗的「目标目录」右侧新增「选择…」按钮，调用系统目录选择器，选中后自动拼接目录名（游离头仍用 `{项目名}-{7位随机}`）。
+- 三种创建方式的起点都支持本地分支 / 远程分支 / 标签；「已有分支」只列出未被任何工作区占用、且**没有同名本地分支**的远程分支（选远程时会先创建同名本地分支，再用它创建工作区）。
+- 管理工作区、管理分支、管理贮藏三个弹窗都支持顶部搜索过滤。

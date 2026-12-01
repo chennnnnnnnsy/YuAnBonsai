@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Popover, Tooltip, Typography } from 'antd';
+import { App, Button, Popover, Tooltip, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import {
+  BranchesOutlined,
   CloudOutlined,
   DownOutlined,
   FolderOpenOutlined,
@@ -24,6 +25,8 @@ import { useT } from '@/i18n';
 import { basename, shortHash } from '@/lib/path';
 import { sortWorktrees } from '@/lib/worktree';
 import { NewBranchModal, NewTagModal } from '@/components/branch/BranchModals';
+import { BranchManagerModal } from '@/components/branch/BranchManagerModal';
+import { WorktreeManagerModal } from '@/components/worktree/WorktreeManagerModal';
 import { StashManagerModal } from '@/components/workspace/StashManagerModal';
 import { CreateWorktreeModal } from '@/components/worktree/CreateWorktreeModal';
 import { SettingsModal } from '@/components/layout/SettingsModal';
@@ -114,11 +117,13 @@ function Flyout({ icon, title, action, children }: FlyoutProps) {
 
 export function Sidebar() {
   const t = useT();
+  const { message } = App.useApp();
   const branches = useRepoStore((state) => state.branches);
   const currentBranch = useRepoStore((state) => state.currentBranch);
   const currentWorktreePath = useRepoStore((state) => state.currentWorktreePath);
   const worktrees = useRepoStore((state) => state.worktrees);
   const selectWorktree = useRepoStore((state) => state.selectWorktree);
+  const selectBranch = useRepoStore((state) => state.selectBranch);
   const selection = useNavStore((state) => state.selection);
   const select = useNavStore((state) => state.select);
   const reset = useNavStore((state) => state.reset);
@@ -131,6 +136,8 @@ export function Sidebar() {
   const [tagModalOpen, setTagModalOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [stashManagerOpen, setStashManagerOpen] = useState(false);
+  const [branchManagerOpen, setBranchManagerOpen] = useState(false);
+  const [worktreeManagerOpen, setWorktreeManagerOpen] = useState(false);
 
   useEffect(() => {
     if (currentWorktreePath) void loadWorkspace();
@@ -166,6 +173,16 @@ export function Sidebar() {
     }
   };
 
+  const openLocalBranch = async (name: string) => {
+    const result = await selectBranch(name);
+    if (result && result !== true) {
+      message.error(`${result.message}${result.detail ? ` — ${result.detail}` : ''}`);
+      return;
+    }
+    select({ type: 'LOCAL_BRANCH', name });
+    useViewStore.getState().setMainView('FILE_LIST');
+  };
+
   const worktreeItems = (
     <>
       {sortedWorktrees.length === 0 && (
@@ -196,7 +213,31 @@ export function Sidebar() {
     </>
   );
 
-  const remoteItems = (
+  const localBranchItems = (
+    <>
+      {branches.local.length === 0 && (
+        <span className="sidebar-empty">{t('sidebar.emptyLocal')}</span>
+      )}
+      {branches.local.map((branch) => (
+        <Item
+          key={branch.name}
+          icon={
+            branch.name === currentBranch ? (
+              <StarFilled className="sidebar-item__star" />
+            ) : (
+              <BranchesOutlined />
+            )
+          }
+          label={branch.name}
+          meta={shortHash(branch.target)}
+          selected={isSelected({ type: 'LOCAL_BRANCH', name: branch.name })}
+          onSelect={() => void openLocalBranch(branch.name)}
+        />
+      ))}
+    </>
+  );
+
+  const remoteBranchItems = (
     <>
       {branches.remote.length === 0 && (
         <span className="sidebar-empty">{t('sidebar.emptyRemote')}</span>
@@ -212,6 +253,26 @@ export function Sidebar() {
         />
       ))}
     </>
+  );
+
+  const branchItems = (
+    <div className="sidebar-branch-groups">
+      <div className="sidebar-subhead">
+        <span>{t('sidebar.localBranches')}</span>
+        <Button
+          type="text"
+          size="small"
+          icon={<PlusOutlined />}
+          title={t('branch.newTitleShort')}
+          onClick={() => setBranchModalOpen(true)}
+        />
+      </div>
+      {localBranchItems}
+      <div className="sidebar-subhead">
+        <span>{t('sidebar.remoteBranches')}</span>
+      </div>
+      {remoteBranchItems}
+    </div>
   );
 
   const tagItems = (
@@ -252,6 +313,28 @@ export function Sidebar() {
         size="small"
         icon={<PlusOutlined />}
         onClick={() => setCreateOpen(true)}
+      />
+    </Tooltip>
+  );
+
+  const manageWorktreesButton = (
+    <Tooltip title={t('sidebar.manageWorktrees')}>
+      <Button
+        type="text"
+        size="small"
+        icon={<FolderOpenOutlined />}
+        onClick={() => setWorktreeManagerOpen(true)}
+      />
+    </Tooltip>
+  );
+
+  const manageBranchesButton = (
+    <Tooltip title={t('sidebar.manageBranches')}>
+      <Button
+        type="text"
+        size="small"
+        icon={<UnorderedListOutlined />}
+        onClick={() => setBranchManagerOpen(true)}
       />
     </Tooltip>
   );
@@ -297,8 +380,8 @@ export function Sidebar() {
         <Flyout icon={<FolderOpenOutlined />} title={t('sidebar.worktrees')} action={newWorktreeButton}>
           {worktreeItems}
         </Flyout>
-        <Flyout icon={<CloudOutlined />} title={t('sidebar.remoteBranches')}>
-          {remoteItems}
+        <Flyout icon={<BranchesOutlined />} title={t('sidebar.branches')} action={manageBranchesButton}>
+          {branchItems}
         </Flyout>
         <Flyout icon={<TagOutlined />} title={t('sidebar.tags')} action={newTagButton}>
           {tagItems}
@@ -325,27 +408,40 @@ export function Sidebar() {
         <NewTagModal open={tagModalOpen} target={startPoint} onClose={() => setTagModalOpen(false)} />
         <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
         <StashManagerModal open={stashManagerOpen} onClose={() => setStashManagerOpen(false)} />
+        <BranchManagerModal open={branchManagerOpen} onClose={() => setBranchManagerOpen(false)} />
+        <WorktreeManagerModal open={worktreeManagerOpen} onClose={() => setWorktreeManagerOpen(false)} />
       </aside>
     );
   }
 
   return (
     <aside className="sidebar">
-      <Section icon={<FolderOpenOutlined />} title={t('sidebar.worktrees')} action={newWorktreeButton}>
-        {worktreeItems}
-      </Section>
+      <div className="sidebar__scroll">
+        <Section
+          icon={<FolderOpenOutlined />}
+          title={t('sidebar.worktrees')}
+          action={
+            <>
+              {manageWorktreesButton}
+              {newWorktreeButton}
+            </>
+          }
+        >
+          {worktreeItems}
+        </Section>
 
-      <Section icon={<CloudOutlined />} title={t('sidebar.remoteBranches')}>
-        {remoteItems}
-      </Section>
+        <Section icon={<BranchesOutlined />} title={t('sidebar.branches')} action={manageBranchesButton}>
+          {branchItems}
+        </Section>
 
-      <Section icon={<TagOutlined />} title={t('sidebar.tags')} action={newTagButton}>
-        {tagItems}
-      </Section>
+        <Section icon={<TagOutlined />} title={t('sidebar.tags')} action={newTagButton}>
+          {tagItems}
+        </Section>
 
-      <Section icon={<InboxOutlined />} title={t('sidebar.stashes')} action={manageStashesButton}>
-        {stashItems}
-      </Section>
+        <Section icon={<InboxOutlined />} title={t('sidebar.stashes')} action={manageStashesButton}>
+          {stashItems}
+        </Section>
+      </div>
 
       <div className="sidebar__foot">
         <Tooltip title={t('settings.title')}>
@@ -368,6 +464,8 @@ export function Sidebar() {
       <NewTagModal open={tagModalOpen} target={startPoint} onClose={() => setTagModalOpen(false)} />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <StashManagerModal open={stashManagerOpen} onClose={() => setStashManagerOpen(false)} />
+      <BranchManagerModal open={branchManagerOpen} onClose={() => setBranchManagerOpen(false)} />
+      <WorktreeManagerModal open={worktreeManagerOpen} onClose={() => setWorktreeManagerOpen(false)} />
     </aside>
   );
 }

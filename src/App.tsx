@@ -5,11 +5,11 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { RightPane } from '@/components/layout/RightPane';
 import { useRepoStore } from '@/stores/useRepoStore';
 import { useProjectStore } from '@/stores/useProjectStore';
+import { useNavStore } from '@/stores/useNavStore';
 import { errorText, formatErrorDetail } from '@/api/errors';
 import { watcherApi } from '@/api/git';
 import { listen } from '@tauri-apps/api/event';
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore';
-import { useNavStore } from '@/stores/useNavStore';
 import { useT } from '@/i18n';
 
 /** 把 store 里的 IPC 错误统一弹成 Antd notification（技术方案 5.3 注）。 */

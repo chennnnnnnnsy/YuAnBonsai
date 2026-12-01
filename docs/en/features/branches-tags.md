@@ -97,3 +97,11 @@ There is no separate tag detail view; selecting a tag shows the commit history i
 - Changing the "unbound branches" filter: `ActionBar`, `BranchManagerModal`, `useRepoStore.selectBranch`.
 - Changing deletion semantics: `branch_ops.rs::delete_branch_with_worktree`, `BranchManagerModal`'s FORCEABLE set and confirmation copy.
 - Changing tags: `branch_ops.rs::create_tag`, `NewTagModal`, the rev computation in `RightPane`.
+
+## 0.1.2 UI update (sidebar groups and branch actions)
+
+- The sidebar now has four groups: **Worktrees / Branches (with nested "Local branches" and "Remote branches") / Tags / Stashes**. The "Manage worktrees", "Manage branches" and "Manage stashes" actions sit on the right of each group header, followed by the "+" shortcut.
+- The top action area is flat: after the branch name come `Merge / Rebase / Rename / Delete / Open folder` as plain buttons — the "Branch actions" dropdown is gone. `Delete` only appears for non-main worktrees.
+- Remote branches: the button is now **Create local branch**, which calls `create_branch(shortName, remoteRef)` — it only creates a same-named local branch with upstream tracking and does **not** check it out. When a local branch with that name already exists the button is disabled with the hint "A local branch with the same name already exists.".
+- Manage-branches modal: search box at the top; split into "Local branches" and "Remote branches". Remote rows have no checkbox — only a "Create local branch" button.
+- The start-point picker in the new-branch modal now lists remote branches too; creating from a remote branch makes `git branch` set up tracking automatically.

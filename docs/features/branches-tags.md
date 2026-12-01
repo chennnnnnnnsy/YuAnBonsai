@@ -97,3 +97,11 @@ UI 规则：左栏选中远程分支时，右栏始终显示「检出为本地�
 - 改「未绑定分支」过滤：`ActionBar`、`BranchManagerModal`、`useRepoStore.selectBranch`。
 - 改删除语义：`branch_ops.rs::delete_branch_with_worktree`、`BranchManagerModal` 的 FORCEABLE 与确认文案。
 - 改标签：`branch_ops.rs::create_tag`、`NewTagModal`、`RightPane` 的 rev 计算。
+
+## 0.1.2 UI 调整（左栏分组与分支操作）
+
+- 左栏改为四组：**工作区 / 分支（内含「本地分支」「远程分支」两个子分组）/ 标签 / 贮藏**；「管理工作区」「管理分支」「管理贮藏」入口都在对应分组标题右侧，新建按钮（+）紧随其后。
+- 顶部操作区扁平化：分支名之后直接是 `Merge / Rebase / Rename / Delete / 打开目录` 五个按钮，不再有「分支操作」下拉；`Delete` 只在非主工作区出现。
+- 远程分支：右栏按钮文案改为「**创建本地分支**」，行为是 `create_branch(shortName, remoteRef)` —— 只创建同名本地分支并自动设置 upstream，**不检出**；同名本地分支已存在时按钮置灰并提示「已有同名的本地分支。」。
+- 管理分支弹窗：顶部搜索框；分「本地分支」「远程分支」两段。远程行没有复选框，行尾只有「创建本地分支」。
+- 新建分支弹窗的起点下拉增加远程分支分组；从远程分支创建时 `git branch` 会自动建立跟踪关系。

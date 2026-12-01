@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { App, Button, Dropdown, Tag, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import {
-  BranchesOutlined,
   CloudDownloadOutlined,
   CloudUploadOutlined,
   DeleteOutlined,
@@ -24,8 +23,6 @@ import { errorText, normalizeError } from '@/api/errors';
 import { useT } from '@/i18n';
 import { basename } from '@/lib/path';
 import type { ProjectEntry } from '@/api/types';
-import { BranchManagerModal } from '@/components/branch/BranchManagerModal';
-import { WorktreeManagerModal } from '@/components/worktree/WorktreeManagerModal';
 import {
   CloneProjectModal,
   NewProjectModal,
@@ -47,8 +44,6 @@ export function TopNav() {
   const refreshWorktrees = useRepoStore((state) => state.refreshWorktrees);
   const selectNav = useNavStore((state) => state.select);
 
-  const [managerOpen, setManagerOpen] = useState(false);
-  const [branchManagerOpen, setBranchManagerOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [cloneOpen, setCloneOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<ProjectEntry | null>(null);
@@ -226,35 +221,11 @@ export function TopNav() {
           </Button>
         </Tooltip>
 
-        <Tooltip title={t('branch.manage')}>
-          <Button
-            type="text"
-            icon={<BranchesOutlined />}
-            disabled={!currentWorktreePath}
-            onClick={() => setBranchManagerOpen(true)}
-          >
-            {t('branch.manage')}
-          </Button>
-        </Tooltip>
-
-        <Tooltip title={t('app.manageWorktrees')}>
-          <Button
-            type="text"
-            icon={<FolderOutlined />}
-            disabled={!currentWorktreePath}
-            onClick={() => setManagerOpen(true)}
-          >
-            {t('app.manageWorktrees')}
-          </Button>
-        </Tooltip>
-
       </div>
 
       <NewProjectModal open={newProjectOpen} onClose={() => setNewProjectOpen(false)} />
       <CloneProjectModal open={cloneOpen} onClose={() => setCloneOpen(false)} />
       <RemoveProjectModal project={removeTarget} onClose={() => setRemoveTarget(null)} />
-      <WorktreeManagerModal open={managerOpen} onClose={() => setManagerOpen(false)} />
-      <BranchManagerModal open={branchManagerOpen} onClose={() => setBranchManagerOpen(false)} />
       <DetachedSyncModal mode={detachedMode} onClose={() => setDetachedMode(null)} />
 
     </header>

@@ -1,6 +1,6 @@
 [package]
 name = "yuanbonsai"
-version = "0.1.1"
+version = "0.1.2"
 description = "YuAnBonsai — 跨平台 Git 桌面客户端"
 authors = ["YuAnBonsai"]
 edition = "2021"

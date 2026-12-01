@@ -48,8 +48,29 @@ export function NewBranchModal({ open, startPoint, onClose }: NewBranchModalProp
   };
 
   const options = [
-    ...branches.local.map((branch) => ({ value: branch.name, label: branch.name })),
-    ...branches.tags.map((tag) => ({ value: tag, label: `tag: ${tag}` })),
+    {
+      label: t('sidebar.localBranches'),
+      options: branches.local.map((branch) => ({ value: branch.name, label: branch.name })),
+    },
+    ...(branches.remote.length > 0
+      ? [
+          {
+            label: t('sidebar.remoteBranches'),
+            options: branches.remote.map((branch) => ({
+              value: branch.name,
+              label: branch.name,
+            })),
+          },
+        ]
+      : []),
+    ...(branches.tags.length > 0
+      ? [
+          {
+            label: t('sidebar.tags'),
+            options: branches.tags.map((tag) => ({ value: tag, label: `tag: ${tag}` })),
+          },
+        ]
+      : []),
   ];
 
   return (

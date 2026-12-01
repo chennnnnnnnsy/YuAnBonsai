@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { App, Button, Modal, Tag, Tooltip, Typography } from 'antd';
+import { useMemo, useState } from 'react';
+import { App, Button, Input, Modal, Tag, Tooltip, Typography } from 'antd';
 import { DeleteOutlined, LockOutlined, PlusOutlined } from '@ant-design/icons';
 import { useRepoStore } from '@/stores/useRepoStore';
 import { useT } from '@/i18n';
@@ -20,6 +20,18 @@ export function WorktreeManagerModal({ open, onClose }: WorktreeManagerModalProp
   const removeWorktree = useRepoStore((state) => state.removeWorktree);
   const [pending, setPending] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [keyword, setKeyword] = useState('');
+
+  const filtered = useMemo(() => {
+    const value = keyword.trim().toLowerCase();
+    if (!value) return worktrees;
+    return worktrees.filter(
+      (worktree) =>
+        basename(worktree.path).toLowerCase().includes(value) ||
+        (worktree.branch ?? '').toLowerCase().includes(value) ||
+        worktree.path.toLowerCase().includes(value),
+    );
+  }, [worktrees, keyword]);
 
   const remove = async (worktree: WorktreeInfo, force: boolean): Promise<AppErrorPayload | null> => {
     setPending(worktree.path);
@@ -74,8 +86,16 @@ export function WorktreeManagerModal({ open, onClose }: WorktreeManagerModalProp
 
   return (
     <Modal open={open} title={t('worktree.manageTitle')} footer={null} onCancel={onClose} width={600}>
+      <Input
+        allowClear
+        size="small"
+        className="manager-search"
+        placeholder={t('worktree.searchPlaceholder')}
+        value={keyword}
+        onChange={(event) => setKeyword(event.target.value)}
+      />
       <div className="worktree-list">
-        {worktrees.map((worktree) => {
+        {filtered.map((worktree) => {
           const isCurrent = worktree.path === currentWorktreePath;
           return (
             <div className="worktree-row" key={worktree.path}>
