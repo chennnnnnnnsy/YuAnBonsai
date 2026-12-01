@@ -37,7 +37,7 @@ Current version **0.1.2**. See [docs/en/history.md](docs/en/history.md) for the 
 
 - macOS 10.13+ (separate Intel and Apple Silicon bundles)
 - Windows 10/11 x64
-- Linux x64 (deb / AppImage, WebKitGTK 4.1)
+- Linux x64 (deb, WebKitGTK 4.1)
 - **Git 2.30+** installed (reads use git2, writes call `git`)
 
 ### Download
@@ -46,10 +46,10 @@ Grab the bundle for your platform from [Releases](https://github.com/chennnnnnnn
 
 | Platform | Asset |
 | --- | --- |
-| macOS Intel | [`YuAnBonsai_0.1.0_x64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_x64.dmg) |
-| macOS Apple Silicon | [`YuAnBonsai_0.1.0_aarch64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_aarch64.dmg) |
-| Windows x64 | [`YuAnBonsai_0.1.0_x64-setup.exe`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_x64-setup.exe) (recommended) or [`YuAnBonsai_0.1.0_x64_en-US.msi`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_x64_en-US.msi) |
-| Linux x64 | [`YuAnBonsai_0.1.0_amd64.deb`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_amd64.deb) or [`YuAnBonsai_0.1.0_amd64.AppImage`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_amd64.AppImage) |
+| macOS Intel | [`YuAnBonsai_0.1.2_x64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_x64.dmg) |
+| macOS Apple Silicon | [`YuAnBonsai_0.1.2_aarch64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_aarch64.dmg) |
+| Windows x64 | [`YuAnBonsai_0.1.2_x64-setup.exe`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_x64-setup.exe) (recommended) or [`YuAnBonsai_0.1.2_x64_en-US.msi`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_x64_en-US.msi) |
+| Linux x64 | [`YuAnBonsai_0.1.2_amd64.deb`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_amd64.deb) |
 
 > Bundles are **not code-signed or notarized**. On macOS, right-click → Open the first time (or run `xattr -dr com.apple.quarantine /Applications/YuAnBonsai.app`); on Windows, SmartScreen may ask you to confirm.
 

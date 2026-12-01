@@ -38,8 +38,7 @@
       "YuAnBonsai_0.1.2_x64_en-US.msi"
     ],
     "linux-x64": [
-      "YuAnBonsai_0.1.2_amd64.deb",
-      "YuAnBonsai_0.1.2_amd64.AppImage"
+      "YuAnBonsai_0.1.2_amd64.deb"
     ]
   }
 }

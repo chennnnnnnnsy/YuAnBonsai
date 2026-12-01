@@ -37,7 +37,7 @@
 
 - macOS 10.13+（Intel 与 Apple Silicon 分别提供安装包）
 - Windows 10/11 x64
-- Linux x64（deb / AppImage，需要 WebKitGTK 4.1）
+- Linux x64（deb，需要 WebKitGTK 4.1）
 - 系统需已安装 **Git 2.30+**（读写分离：读用 git2，写调用 `git` 命令）
 
 ### 下载安装包
@@ -46,10 +46,10 @@
 
 | 平台 | 产物 |
 | --- | --- |
-| macOS Intel | [`YuAnBonsai_0.1.0_x64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_x64.dmg) |
-| macOS Apple Silicon | [`YuAnBonsai_0.1.0_aarch64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_aarch64.dmg) |
-| Windows x64 | [`YuAnBonsai_0.1.0_x64-setup.exe`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_x64-setup.exe)（推荐）或 [`YuAnBonsai_0.1.0_x64_en-US.msi`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_x64_en-US.msi) |
-| Linux x64 | [`YuAnBonsai_0.1.0_amd64.deb`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_amd64.deb) 或 [`YuAnBonsai_0.1.0_amd64.AppImage`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.0/YuAnBonsai_0.1.0_amd64.AppImage) |
+| macOS Intel | [`YuAnBonsai_0.1.2_x64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_x64.dmg) |
+| macOS Apple Silicon | [`YuAnBonsai_0.1.2_aarch64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_aarch64.dmg) |
+| Windows x64 | [`YuAnBonsai_0.1.2_x64-setup.exe`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_x64-setup.exe)（推荐）或 [`YuAnBonsai_0.1.2_x64_en-US.msi`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_x64_en-US.msi) |
+| Linux x64 | [`YuAnBonsai_0.1.2_amd64.deb`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_amd64.deb) |
 
 > 安装包**未做代码签名与公证**：macOS 首次打开请右键 → 打开（或 `xattr -dr com.apple.quarantine /Applications/YuAnBonsai.app`）；Windows 可能提示 SmartScreen，选择「更多信息 → 仍要运行」。
 
