@@ -463,6 +463,7 @@ fn main() {
             get_settings,
             save_split_ratio,
             save_commit_detail_ratio,
+            save_pull_strategy,
             get_open_with,
             default_open_with,
             save_open_with,
