@@ -186,7 +186,6 @@ export function Sidebar() {
             )
           }
           label={worktree.isMain ? 'main' : basename(worktree.path)}
-          meta={worktree.branch ?? (worktree.isDetached ? t('worktree.detached') : '—')}
           title={`${basename(worktree.path)} · ${worktree.branch ?? t('worktree.detached')}\n${worktree.path}`}
           selected={
             worktree.path === currentWorktreePath &&

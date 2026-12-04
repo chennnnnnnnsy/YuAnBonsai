@@ -118,6 +118,8 @@ export const messages: Record<Locale, Record<string, string>> = {
     'merge.title': '把分支合并到当前分支',
     'merge.sourceLabel': '合并哪个分支的代码',
     'merge.sourcePlaceholder': '选择来源分支（可含远程分支）',
+    'merge.confirmBody':
+      '选择要合并进当前分支的来源分支。使用 --no-ff 创建合并提交；若产生冲突会停在冲突态，解决后点顶部「继续」。',
     'merge.into': '合并到 {target}',
     'merge.noFfNote': '将使用 --no-ff 创建合并提交；若产生冲突会停在冲突态，解决后点「继续」。',
     'merge.start': '开始合并',
@@ -510,6 +512,8 @@ export const messages: Record<Locale, Record<string, string>> = {
     'merge.title': 'Merge a branch into the current branch',
     'merge.sourceLabel': 'Which branch to merge in',
     'merge.sourcePlaceholder': 'Pick the source branch (remote allowed)',
+    'merge.confirmBody':
+      'Pick the branch to merge into the current one. A merge commit is created with --no-ff; on conflicts the repository stays in the merge state until you resolve them and press Continue.',
     'merge.into': 'Merge into {target}',
     'merge.noFfNote': 'Uses --no-ff to keep a merge commit. On conflicts the repository stays in conflict state; resolve, then press Continue.',
     'merge.start': 'Start merge',

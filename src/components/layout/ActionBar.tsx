@@ -496,15 +496,20 @@ export function ActionBar() {
         title={t('merge.title')}
         onCancel={() => setMergeOpen(false)}
         onOk={handleMerge}
-        okText={t('merge.confirmOk')}
+        okText={t('merge.start')}
         cancelText={t('common.cancel')}
         okButtonProps={{ disabled: !mergeSource }}
       >
         <Typography.Paragraph type="secondary">{t('merge.confirmBody')}</Typography.Paragraph>
         <Select
           className="merge-source"
+          style={{ width: '100%' }}
           showSearch
-          optionFilterProp="label"
+          filterOption={(input, option) =>
+            String((option as { value?: string } | undefined)?.value ?? '')
+              .toLowerCase()
+              .includes(input.trim().toLowerCase())
+          }
           placeholder={t('merge.sourcePlaceholder')}
           value={mergeSource}
           onChange={setMergeSource}
@@ -517,7 +522,7 @@ export function ActionBar() {
         title={t('rebase.title')}
         onCancel={() => setRebaseOpen(false)}
         onOk={handleRebase}
-        okText={t('rebase.confirmOk')}
+        okText={t('rebase.start')}
         okButtonProps={{ danger: true, disabled: !rebaseUpstream }}
         cancelText={t('common.cancel')}
       >
@@ -527,8 +532,13 @@ export function ActionBar() {
         <Typography.Paragraph type="secondary">{t('rebase.body')}</Typography.Paragraph>
         <Select
           className="merge-source"
+          style={{ width: '100%' }}
           showSearch
-          optionFilterProp="label"
+          filterOption={(input, option) =>
+            String((option as { value?: string } | undefined)?.value ?? '')
+              .toLowerCase()
+              .includes(input.trim().toLowerCase())
+          }
           placeholder={t('rebase.upstreamLabel')}
           value={rebaseUpstream}
           onChange={setRebaseUpstream}

@@ -1804,9 +1804,8 @@ textarea,
   flex: 0 0 auto;
 }
 
-.merge-source .ant-select-selector {
-  border-start-end-radius: 0 !important;
-  border-end-end-radius: 0 !important;
+.merge-source {
+  width: 100%;
 }
 
 .merge-option {
