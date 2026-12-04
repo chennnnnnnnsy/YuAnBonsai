@@ -29,7 +29,7 @@ With several branches in flight, a traditional client makes you stash, switch, a
 3. **Explicit writes** — pull defaults to `merge` and can be switched to `rebase` or `ff-only` in Settings; detached-HEAD push must create a branch first.
 4. **No hidden magic** — non-main worktrees cannot switch branches, configuration lives in the app config dir, and destructive actions always confirm.
 
-Current version **0.1.2**. See [docs/en/history.md](docs/en/history.md) for the roadmap of what landed when.
+Current version **0.1.3**. See [docs/en/history.md](docs/en/history.md) for the roadmap of what landed when.
 
 ## Install
 
@@ -46,10 +46,10 @@ Grab the bundle for your platform from [Releases](https://github.com/chennnnnnnn
 
 | Platform | Asset |
 | --- | --- |
-| macOS Intel | [`YuAnBonsai_0.1.2_x64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_x64.dmg) |
-| macOS Apple Silicon | [`YuAnBonsai_0.1.2_aarch64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_aarch64.dmg) |
-| Windows x64 | [`YuAnBonsai_0.1.2_x64-setup.exe`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_x64-setup.exe) (recommended) or [`YuAnBonsai_0.1.2_x64_en-US.msi`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_x64_en-US.msi) |
-| Linux x64 | [`YuAnBonsai_0.1.2_amd64.deb`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_amd64.deb) |
+| macOS Intel | [`YuAnBonsai_0.1.3_x64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.3/YuAnBonsai_0.1.3_x64.dmg) |
+| macOS Apple Silicon | [`YuAnBonsai_0.1.3_aarch64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.3/YuAnBonsai_0.1.3_aarch64.dmg) |
+| Windows x64 | [`YuAnBonsai_0.1.3_x64-setup.exe`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.3/YuAnBonsai_0.1.3_x64-setup.exe) (recommended) or [`YuAnBonsai_0.1.3_x64_en-US.msi`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.3/YuAnBonsai_0.1.3_x64_en-US.msi) |
+| Linux x64 | [`YuAnBonsai_0.1.3_amd64.deb`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.3/YuAnBonsai_0.1.3_amd64.deb) |
 
 > Bundles are **not code-signed or notarized**. On macOS, right-click → Open the first time (or run `xattr -dr com.apple.quarantine /Applications/YuAnBonsai.app`); on Windows, SmartScreen may ask you to confirm.
 

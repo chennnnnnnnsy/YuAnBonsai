@@ -29,7 +29,7 @@
 3. **明确的写操作**：Pull 默认按 `merge` 拉取，可在设置里改成 `rebase` 或 `ff-only`；游离头 Push 只允许「新建分支 → 推送 → 绑定」。
 4. **不做隐式魔法**：非主工作区不允许切分支，配置写入应用配置目录而不是仓库，所有破坏性操作都有明确的二次确认。
 
-当前版本 **0.1.2**，开发过程见 [docs/history.md](docs/history.md)。
+当前版本 **0.1.3**，开发过程见 [docs/history.md](docs/history.md)。
 
 ## 安装
 
@@ -46,10 +46,10 @@
 
 | 平台 | 产物 |
 | --- | --- |
-| macOS Intel | [`YuAnBonsai_0.1.2_x64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_x64.dmg) |
-| macOS Apple Silicon | [`YuAnBonsai_0.1.2_aarch64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_aarch64.dmg) |
-| Windows x64 | [`YuAnBonsai_0.1.2_x64-setup.exe`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_x64-setup.exe)（推荐）或 [`YuAnBonsai_0.1.2_x64_en-US.msi`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_x64_en-US.msi) |
-| Linux x64 | [`YuAnBonsai_0.1.2_amd64.deb`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.2/YuAnBonsai_0.1.2_amd64.deb) |
+| macOS Intel | [`YuAnBonsai_0.1.3_x64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.3/YuAnBonsai_0.1.3_x64.dmg) |
+| macOS Apple Silicon | [`YuAnBonsai_0.1.3_aarch64.dmg`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.3/YuAnBonsai_0.1.3_aarch64.dmg) |
+| Windows x64 | [`YuAnBonsai_0.1.3_x64-setup.exe`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.3/YuAnBonsai_0.1.3_x64-setup.exe)（推荐）或 [`YuAnBonsai_0.1.3_x64_en-US.msi`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.3/YuAnBonsai_0.1.3_x64_en-US.msi) |
+| Linux x64 | [`YuAnBonsai_0.1.3_amd64.deb`](https://github.com/chennnnnnnnsy/YuAnBonsai/releases/download/v0.1.3/YuAnBonsai_0.1.3_amd64.deb) |
 
 > 安装包**未做代码签名与公证**：macOS 首次打开请右键 → 打开（或 `xattr -dr com.apple.quarantine /Applications/YuAnBonsai.app`）；Windows 可能提示 SmartScreen，选择「更多信息 → 仍要运行」。
 

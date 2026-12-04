@@ -4797,7 +4797,7 @@ dependencies = [
 
 [[package]]
 name = "yuanbonsai"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "git2",
  "notify",
